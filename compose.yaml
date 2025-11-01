@@ -1,0 +1,29 @@
+services:
+  ltss_final:
+    # Specifies the image to use for the container.
+    image: nvidia/cuda:13.0.1-cudnn-devel-ubuntu24.04
+
+    # Sets the container name, equivalent to --name.
+    container_name: ltss-final
+
+    # Sets the working directory inside the container, equivalent to --workdir.
+    working_dir: /app
+
+    # Mounts the current directory on the host to /app in the container, equivalent to --volume.
+    volumes:
+      - .:/app
+
+    # This section handles resource allocation, including GPU access.
+    # It's the equivalent of --device nvidia.com/gpu=all.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all # Use 'all' to expose all available GPUs.
+              capabilities: [gpu]
+
+    # The original command runs in detached mode (-d). Docker Compose does this by default.
+    # However, the container would start and immediately stop if there's no long-running
+    # process. This command keeps the container alive for development or interactive use.
+    command: tail -f /dev/null
