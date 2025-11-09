@@ -19,3 +19,4 @@ echo "export PATH=\"$HOME/$NAME:$PATH\"" >> ~/.bashrc # For Bash
 # echo "export PATH=\"$HOME/$VERSION:$PATH\"" >> ~/.zshrc # For Zsh (if applicable)
 
 echo "Zig installation complete. Please restart your shell or run 'source ~/.bashrc' (or ~/.zshrc) to update your PATH."
+echo "If you can't, try running zig with it absolute path: $HOME/$NAME/zig"

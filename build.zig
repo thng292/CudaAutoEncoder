@@ -1,4 +1,5 @@
 const std = @import("std");
+const zcc = @import("compile_commands");
 
 pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
@@ -10,9 +11,28 @@ pub fn build(b: *std.Build) !void {
     const clean_step = b.step("clean", "Clean cache");
     clean_step.dependOn(&b.addRemoveDirTree(b.path(b.cache_root.path.?)).step);
 
-    std.debug.print("version: {}\n", .{version});
+    const tidy_step = b.step("tidy", "Run clang tidy");
+    const clang_tidy = b.addSystemCommand(&.{ "clang-tidy", "--fix" });
+    tidy_step.dependOn(&clang_tidy.step);
 
-    const exe = b.addExecutable(.{
+    var files_to_compile = try get_file_to_compile(b, version);
+
+    defer {
+        for (files_to_compile.items) |file| {
+            b.allocator.free(file);
+        }
+        files_to_compile.deinit(b.allocator);
+    }
+    for (files_to_compile.items) |file| {
+        clang_tidy.addFileArg(b.path(file));
+    }
+    clang_tidy.addArgs(&.{ "--", "--cuda-host-only", "--no-cuda-version-check" });
+
+    if (b.verbose) {
+        std.debug.print("Building version: {}\n", .{version});
+    }
+
+    var exe = b.addExecutable(.{
         .name = "Final",
         .root_module = b.createModule(.{
             .target = target,
@@ -21,7 +41,10 @@ pub fn build(b: *std.Build) !void {
             .link_libcpp = true,
         }),
     });
-    exe.root_module.addIncludePath(b.path("src/include"));
+
+    _ = zcc.createStep(b, "cdb", try b.allocator.dupe(*std.Build.Step.Compile, &.{exe}));
+
+    // exe.root_module.addIncludePath(b.path("src/include"));
     exe.root_module.addLibraryPath(
         .{ .cwd_relative = "/usr/local/cuda/lib64" },
     );
@@ -39,16 +62,10 @@ pub fn build(b: *std.Build) !void {
         });
     }
 
-    var files_to_compile = try get_file_to_compile(b, version);
-
-    defer {
-        for (files_to_compile.items) |file| {
-            b.allocator.free(file);
-        }
-        files_to_compile.deinit(b.allocator);
-    }
     for (files_to_compile.items) |file| {
-        std.debug.print("Added: {s}\n", .{file});
+        if (b.verbose) {
+            std.debug.print("Added: {s}\n", .{file});
+        }
         if (std.mem.endsWith(u8, file, ".c")) {
             exe.root_module.addCSourceFile(.{
                 .file = b.path(file),
@@ -59,18 +76,22 @@ pub fn build(b: *std.Build) !void {
         if (std.mem.endsWith(u8, file, ".cpp")) {
             exe.root_module.addCSourceFile(.{
                 .file = b.path(file),
-                .flags = &.{"-std=c++20"},
+                .flags = &.{ "-std=c++23", "-stdlib=libstdc++" },
                 .language = .cpp,
             });
         }
         if (std.mem.endsWith(u8, file, ".cu")) {
-            std.debug.print("Added an cu file: {s}\n", .{file});
+            if (b.verbose) {
+                std.debug.print("Added an cu file: {s}\n", .{file});
+            }
             const nvcc = b.addSystemCommand(&.{"nvcc"});
             nvcc.addFileArg(b.path(file));
 
             nvcc.addArgs(&.{
                 try std.fmt.allocPrint(b.allocator, "-arch={s}", .{cuda_arch}),
                 "-c", // Compile only
+                // "-Xcompiler",
+                "--std=c++20",
                 "-o",
             });
 

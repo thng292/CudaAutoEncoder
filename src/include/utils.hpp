@@ -1,0 +1,150 @@
+
+#pragma once
+#include <charconv>
+#include <iterator>
+#include <ranges>
+
+namespace frien {
+    // clang-format off
+    union Vec2 {
+        struct { size_t x, y; };
+        struct { size_t u, v; };
+        struct { size_t width, height; };
+        struct { size_t left, right; };
+        size_t element[2];
+    };
+
+    // clang-format on
+
+    template <std::integral T>
+    auto to_int(std::ranges::input_range auto shit) -> std::optional<T>
+    {
+        auto res = T{};
+        const auto [_, err] = std::from_chars(shit.begin(), shit.end(), res);
+        if (err == std::errc{}) {
+            return res;
+        }
+        return std::nullopt;
+    }
+
+    template <std::ranges::forward_range V>
+    class chunk_view : public std::ranges::view_interface<chunk_view<V>> {
+        // AI CODE
+       private:
+        V base_{};                                  // The underlying range
+        std::ranges::range_difference_t<V> n_ = 0;  // The chunk size
+
+        // --- Part 2: The iterator for chunk_view ---
+        // This iterator moves from the start of one chunk to the next
+        class Iterator {
+           private:
+            std::ranges::iterator_t<V> current_{};
+            std::ranges::sentinel_t<V> end_{};
+            std::ranges::range_difference_t<V> n_ = 0;
+
+           public:
+            // Iterator traits
+            using iterator_concept = std::forward_iterator_tag;
+            using difference_type = std::ranges::range_difference_t<V>;
+            // The value_type is a *view* of the sub-chunk
+            using value_type = decltype(std::ranges::views::take(
+                std::ranges::subrange(current_, end_), n_
+            ));
+
+            Iterator() = default;
+
+            Iterator(
+                std::ranges::iterator_t<V> current,
+                std::ranges::sentinel_t<V> end,
+                std::ranges::range_difference_t<V> n
+            )
+                : current_(current), end_(end), n_(n)
+            {
+            }
+
+            // *it: Return the current chunk
+            value_type operator*() const
+            {
+                return std::ranges::views::take(
+                    std::ranges::subrange(current_, end_), n_
+                );
+            }
+
+            // ++it: Move to the next chunk
+            Iterator& operator++()
+            {
+                std::ranges::advance(current_, n_, end_);
+                return *this;
+            }
+
+            // it++
+            Iterator operator++(int)
+            {
+                Iterator tmp = *this;
+                ++*this;
+                return tmp;
+            }
+
+            // it1 == it2
+            bool operator==(const Iterator& other) const
+            {
+                return current_ == other.current_;
+            }
+
+            // it == end_sentinel
+            bool operator==(std::default_sentinel_t) const
+            {
+                return current_ == end_;
+            }
+        };
+
+       public:
+        chunk_view() = default;
+
+        chunk_view(V base, std::ranges::range_difference_t<V> n)
+            : base_(std::move(base)), n_(n)
+        {
+        }
+
+        auto begin()
+        {
+            return Iterator(
+                std::ranges::begin(base_), std::ranges::end(base_), n_
+            );
+        }
+
+        auto end() { return std::default_sentinel; }
+    };
+
+    // --- Part 3: The Range Adaptor Object ---
+    // This struct and its overloads make the pipe syntax work.
+
+    // A "binder" that holds the chunk size `n`
+    template <class N>
+    struct chunk_binder {
+        N n;
+    };
+
+    // Overload 1: `chunk(n)` - This creates the binder
+    template <class N>
+    constexpr auto chunk(N n)
+    {
+        return chunk_binder<N>{n};
+    }
+
+    // Overload 2: `range | chunk(n)` - This is the pipe implementation
+    template <std::ranges::viewable_range R, class N>
+    constexpr auto operator|(R&& r, chunk_binder<N> binder)
+    {
+        return chunk_view(
+            std::ranges::views::all(std::forward<R>(r)), binder.n
+        );
+    }
+
+    // Overload 3: `chunk(range, n)` - This supports the functional syntax
+    template <std::ranges::viewable_range R, class N>
+    constexpr auto chunk(R&& r, N n)
+    {
+        return chunk_view(std::ranges::views::all(std::forward<R>(r)), n);
+    }
+};  // namespace frien

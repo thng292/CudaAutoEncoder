@@ -209,3 +209,6 @@ __marimo__/
 # Zig
 .zig-cache
 zig-out
+compile_commands.json
+
+.vscode
