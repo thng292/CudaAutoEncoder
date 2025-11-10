@@ -35,18 +35,78 @@ class AutoEncoder : public frien::ModuleList {
     AutoEncoder()
         : frien::ModuleList(
               {std::make_shared<frien::ModuleList>(frien::ModuleList::Container{
+                   std::make_shared<frien::AssertInputSizeModule<4>>(
+                       frien::AssertInputSizeModule<4>(
+                           {32, 32, 32, 3},  //
+                           {32, 32, 32, 256}
+                       )
+                   ),
                    std::make_shared<frien::Convolution>(256, frien::Vec2{3, 3}),
+                   std::make_shared<frien::AssertInputSizeModule<4>>(
+                       frien::AssertInputSizeModule<4>(
+                           {32, 32, 32, 256},  //
+                           {32, 32, 32, 256}
+                       )
+                   ),
                    std::make_shared<frien::MaxPool2D>(frien::Vec2{2, 2}, 2),
+                   std::make_shared<frien::AssertInputSizeModule<4>>(
+                       frien::AssertInputSizeModule<4>(
+                           {32, 16, 16, 256},  //
+                           {32, 32, 32, 256}
+                       )
+                   ),
                    std::make_shared<frien::Convolution>(128, frien::Vec2{3, 3}),
+                   std::make_shared<frien::AssertInputSizeModule<4>>(
+                       frien::AssertInputSizeModule<4>(
+                           {32, 16, 16, 128},  //
+                           {32, 32, 32, 256}
+                       )
+                   ),
                    std::make_shared<frien::MaxPool2D>(frien::Vec2{2, 2}, 2),
+                   std::make_shared<frien::AssertInputSizeModule<4>>(
+                       frien::AssertInputSizeModule<4>(
+                           {32, 8, 8, 128},  //
+                           {32, 32, 32, 256}
+                       )
+                   ),
                }),
                std::make_shared<frien::ModuleList>(frien::ModuleList::Container{
                    std::make_shared<frien::Convolution>(128, frien::Vec2{3, 3}),
+                   std::make_shared<frien::AssertInputSizeModule<4>>(
+                       frien::AssertInputSizeModule<4>(
+                           {32, 8, 8, 128},  //
+                           {32, 32, 32, 256}
+                       )
+                   ),
                    std::make_shared<frien::UpSample2D>(frien::Vec2{2, 2}),
+                   std::make_shared<frien::AssertInputSizeModule<4>>(
+                       frien::AssertInputSizeModule<4>(
+                           {32, 16, 16, 128},  //
+                           {32, 32, 32, 256}
+                       )
+                   ),
                    std::make_shared<frien::Convolution>(128, frien::Vec2{3, 3}),
+                   std::make_shared<frien::AssertInputSizeModule<4>>(
+                       frien::AssertInputSizeModule<4>(
+                           {32, 16, 16, 3},  //
+                           {32, 32, 32, 256}
+                       )
+                   ),
                    std::make_shared<frien::UpSample2D>(frien::Vec2{2, 2}),
+                   std::make_shared<frien::AssertInputSizeModule<4>>(
+                       frien::AssertInputSizeModule<4>(
+                           {32, 32, 32, 256},  //
+                           {32, 32, 32, 256}
+                       )
+                   ),
                    std::make_shared<frien::Convolution>(
                        3, frien::Vec2{3, 3}, 1, 1, false
+                   ),
+                   std::make_shared<frien::AssertInputSizeModule<4>>(
+                       frien::AssertInputSizeModule<4>(
+                           {32, 32, 32, 3},  //
+                           {32, 32, 32, 256}
+                       )
                    ),
                })}
           )
@@ -101,14 +161,16 @@ auto main(int argc, char** argv) -> int
     const auto args = arg_parser.parse(argc, argv);
 
     auto dataset = frien::CIFAR10_Dataset(args.at("data-path"));
+    assert(dataset.labels.size() == 10);
+    assert(dataset.train.size() == 50'000);
+    assert(dataset.test.size() == 10'000);
+
     const auto batch_size =
         frien::to_int<size_t>(args.at("batch-size")).value();
     auto batched_train =
         dataset.train | frien::chunk(batch_size) |
         std::views::transform([](const auto& batch) -> ProcessedBatch {
-            for (const frien::CIFAR10_Dataset::Row& shit : batch) {
-                std::cout << typeid(shit).name() << "\n";
-            }
+            // TODO
             return {};
         });
 
@@ -126,7 +188,9 @@ auto main(int argc, char** argv) -> int
     }
 
     {
-        auto outfile = std::ofstream(std::string(args.at("checkpoint-path")), std::ios::binary);
+        auto outfile = std::ofstream(
+            std::string(args.at("checkpoint-path")), std::ios::binary
+        );
         model.save(outfile);
     }
 
