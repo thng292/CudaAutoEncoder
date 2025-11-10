@@ -1,8 +1,8 @@
 #pragma once
-#include <initializer_list>
 #include <ranges>
 #include <vector>
 
+#include "utils.hpp"
 #include "tensor.hpp"
 
 namespace frien {
@@ -25,8 +25,7 @@ namespace frien {
         std::vector<ParamDict> params;
         size_t time = 0;
 
-        template <std::ranges::view Range>
-        AdamOptimizer(Range parameters, HyperParams hyper_param)
+        AdamOptimizer(const RangeOf<Tensor> auto parameters, HyperParams hyper_param)
             : hyper_params(hyper_param),
               params(
                   parameters | std::ranges::views::transform(
@@ -44,7 +43,7 @@ namespace frien {
         {
         }
 
-        auto step(Tensor gradient) -> void;
+        auto step() -> void;
 
     };
 };  // namespace frien

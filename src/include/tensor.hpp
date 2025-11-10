@@ -1,6 +1,8 @@
 
 #pragma once
 #include <cstddef>
+#include <cstdio>
+#include <fstream>
 #include <initializer_list>
 #include <memory>
 #include <span>
@@ -13,11 +15,11 @@ namespace frien {
     struct Tensor_ {
         size_t ndim;
         std::unique_ptr<float> storage;
-        std::unique_ptr<size_t[]> strides;
+        Tensor grad;
+        std::unique_ptr<size_t[]> strides; // https://docs.pytorch.org/docs/stable/generated/torch.Tensor.stride.html#torch-tensor-stride
         std::unique_ptr<size_t[]> sizes;
 
-        [[nodiscard]] auto get(std::span<size_t> idx) const
-            -> float;
+        [[nodiscard]] auto get(std::span<size_t> idx) const -> float;
 
         [[nodiscard]] auto getSize() const -> std::span<size_t>
         {
@@ -29,8 +31,31 @@ namespace frien {
             return {this->strides.get(), this->ndim};
         }
 
-        friend auto make_tensor(std::span<const size_t> sizes, float* storage) -> Tensor;
-        friend auto make_tensor(std::initializer_list<size_t> sizes, float* storage) -> Tensor;
+        auto disableGrad() -> void {
+            this->grad = nullptr;
+        }
+
+        auto zero() -> void;
+
+        auto zeroGrad() -> void
+        {
+            if (this->grad != nullptr) {
+                this->grad->zero();
+            }
+        }
+
+        auto freeStorage(float* storage) -> void;
+        auto save(std::ofstream) const -> void;
+        auto load(std::ifstream) -> void;
+
+        ~Tensor_() {
+            auto* ptr = this->storage.release();
+            freeStorage(ptr);
+        }
+
+        static auto make(std::span<const size_t> sizes, float* storage = nullptr) -> Tensor {
+            return std::shared_ptr<Tensor_>(new Tensor_(sizes, storage));
+        }
        private:
         // Alloc if null else copy
         Tensor_(std::span<const size_t> sizes, float* storage = nullptr);
@@ -39,13 +64,13 @@ namespace frien {
     auto make_tensor(std::span<const size_t> sizes, float* storage = nullptr)
         -> Tensor
     {
-        return std::make_shared<Tensor_>(Tensor_(sizes, storage));
+        return Tensor_::make(sizes, storage);
     }
 
-
-    auto make_tensor(std::initializer_list<size_t> sizes, float* storage = nullptr)
-        -> Tensor
+    auto make_tensor(
+        std::initializer_list<size_t> sizes, float* storage = nullptr
+    ) -> Tensor
     {
-        return std::make_shared<Tensor_>(Tensor_(sizes, storage));
+        return Tensor_::make(sizes, storage);
     }
 };  // namespace frien

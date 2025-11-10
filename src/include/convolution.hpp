@@ -6,17 +6,9 @@
 #include "utils.hpp"
 
 namespace frien {
-
-    class PrepareImageForMatMulConvolution : public Module {
-       public:
-        PrepareImageForMatMulConvolution();
-        auto forward(Tensor input) -> Tensor override;
-        auto backward(Tensor input) -> Tensor override;
-    };
-
     class Convolution : public Module {
-        // Use matmul to calculate Convolution
-        // https://lovellbrian.github.io/2023/10/23/Convolution.html
+        // Use direct convolution
+        // https://arxiv.org/pdf/1809.10170
         size_t num_filter;
         Vec2 filter_size;
         size_t padding;
@@ -41,6 +33,10 @@ namespace frien {
 
         auto forward(Tensor input) -> Tensor override;
         auto backward(Tensor input) -> Tensor override;
+        auto zeroGrad() -> void override;
+        auto getPrarams() -> std::vector<Tensor> override;
+        auto save(std::ofstream &file) const -> size_t override;
+        auto load(std::ifstream &file) -> void override;
     };
 
 };  // namespace frien

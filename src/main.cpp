@@ -1,10 +1,12 @@
 #include <cassert>
 #include <cstdint>
+#include <fstream>
 #include <memory>
+#include <ranges>
 #include <vector>
 
 #include "args_parser.hpp"
-#include "include/adamw.hpp"
+#include "include/adam.hpp"
 #include "include/convolution.hpp"
 #include "include/max_pool_2d.hpp"
 #include "include/module.hpp"
@@ -26,11 +28,13 @@
 // x = Conv2D(256, (3, 3), activation='relu', padding='same')(x)
 // x = UpSampling2D((2, 2))(x)
 
-class AutoEncoder : frien::ModuleList {
+using frien::Tensor;
+
+class AutoEncoder : public frien::ModuleList {
+   public:
     AutoEncoder()
         : frien::ModuleList(
               {std::make_shared<frien::ModuleList>(frien::ModuleList::Container{
-                   std::make_shared<frien::PrepareImageForMatMulConvolution>(),
                    std::make_shared<frien::Convolution>(256, frien::Vec2{3, 3}),
                    std::make_shared<frien::MaxPool2D>(frien::Vec2{2, 2}, 2),
                    std::make_shared<frien::Convolution>(128, frien::Vec2{3, 3}),
@@ -50,40 +54,81 @@ class AutoEncoder : frien::ModuleList {
     }
 };
 
-struct ProcessedRow {
-    frien::Tensor image;
-    uint8_t label;
+struct ProcessedBatch {
+    Tensor images;
 };
 
-auto imageToTensor(const frien::CIFAR10_Dataset::Row& row) -> ProcessedRow
+auto toBatchedTensor(
+    frien::chunk_view<frien::DatasetSplit<frien::CIFAR10_Dataset::Row>>& row
+) -> ProcessedBatch
 {
     // TODO: Convert to tensor and normalize
+    return {};
+}
+
+struct LossResult {
+    float for_display;
+    Tensor loss;
+};
+
+auto mseLoss(Tensor prediction, Tensor groundTruth) -> LossResult
+{
+    // TODO
 }
 
 auto main(int argc, char** argv) -> int
 {
     auto arg_parser = frien::CLArgsParser{};
-    arg_parser.addArg(
-        {.name = "data-path", .description = "Path to CIFAR10 dataset"}
-    );
-    arg_parser.addOption(
-        {.name = "batch-size",
-         .description = "Training batch size",
-         .default_ = "32"}
-    );
+    arg_parser.addArg({
+        .name = "data-path",
+        .description = "Path to CIFAR10 dataset",
+    });
+    arg_parser.addOption({
+        .name = "batch-size",
+        .description = "Training batch size",
+        .default_ = "32",
+    });
+    arg_parser.addOption({
+        .name = "epoch",
+        .description = "Num epoch",
+        .default_ = "20",
+    });
+    arg_parser.addOption({
+        .name = "checkpoint-path",
+        .description = "Where to save checkpoint",
+    });
+
     const auto args = arg_parser.parse(argc, argv);
 
     auto dataset = frien::CIFAR10_Dataset(args.at("data-path"));
     const auto batch_size =
         frien::to_int<size_t>(args.at("batch-size")).value();
-    auto batched_train = dataset.train | std::views::transform(imageToTensor) |
-                         frien::chunk(batch_size);
+    auto batched_train =
+        dataset.train | frien::chunk(batch_size) |
+        std::views::transform([](const auto& batch) -> ProcessedBatch {
+            for (const frien::CIFAR10_Dataset::Row& shit : batch) {
+                std::cout << typeid(shit).name() << "\n";
+            }
+            return {};
+        });
 
+    auto model = AutoEncoder();
+    auto optimizer = frien::AdamOptimizer(model.getPrarams(), {.lr = 1e-4});
 
-    for (const auto& batch : batched_train) {
-        for (const auto& row : batch) {
+    const auto num_epoch = frien::to_int<size_t>(args.at("epoch")).value();
+    for (size_t epoch = 0; epoch < num_epoch; epoch++) {
+        for (const auto& batch : batched_train) {
+            Tensor prediction = model.forward(batch.images);
+            auto loss = mseLoss(prediction, batch.images);
+            model.backward(loss.loss);
+            optimizer.step();
         }
     }
 
-    // const auto model = AutoEncoder();
+    {
+        auto outfile = std::ofstream(std::string(args.at("checkpoint-path")), std::ios::binary);
+        model.save(outfile);
+    }
+
+    return 0;
 }

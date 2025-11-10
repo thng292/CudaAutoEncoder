@@ -5,6 +5,9 @@
 #include <ranges>
 
 namespace frien {
+    template <typename R, typename V>
+    concept RangeOf = std::ranges::range<R> && std::same_as<std::ranges::range_value_t<R>, V>;
+
     // clang-format off
     union Vec2 {
         struct { size_t x, y; };
@@ -17,10 +20,10 @@ namespace frien {
     // clang-format on
 
     template <std::integral T>
-    auto to_int(std::ranges::input_range auto shit) -> std::optional<T>
+    auto to_int(std::ranges::forward_range auto num_str) -> std::optional<T>
     {
         auto res = T{};
-        const auto [_, err] = std::from_chars(shit.begin(), shit.end(), res);
+        const auto [_, err] = std::from_chars(num_str.begin(), num_str.end(), res);
         if (err == std::errc{}) {
             return res;
         }
