@@ -36,77 +36,47 @@ class AutoEncoder : public frien::ModuleList {
         : frien::ModuleList(
               {std::make_shared<frien::ModuleList>(frien::ModuleList::Container{
                    std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>(
-                           {32, 32, 32, 3},  //
-                           {32, 32, 32, 256}
-                       )
+                       frien::AssertInputSizeModule<4>({32, 32, 32, 3})
                    ),
                    std::make_shared<frien::Convolution>(256, frien::Vec2{3, 3}),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>(
-                           {32, 32, 32, 256},  //
-                           {32, 32, 32, 256}
-                       )
+                       frien::AssertInputSizeModule<4>({32, 32, 32, 256})
                    ),
                    std::make_shared<frien::MaxPool2D>(frien::Vec2{2, 2}, 2),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>(
-                           {32, 16, 16, 256},  //
-                           {32, 32, 32, 256}
-                       )
+                       frien::AssertInputSizeModule<4>({32, 16, 16, 256})
                    ),
                    std::make_shared<frien::Convolution>(128, frien::Vec2{3, 3}),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>(
-                           {32, 16, 16, 128},  //
-                           {32, 32, 32, 256}
-                       )
+                       frien::AssertInputSizeModule<4>({32, 16, 16, 128})
                    ),
                    std::make_shared<frien::MaxPool2D>(frien::Vec2{2, 2}, 2),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>(
-                           {32, 8, 8, 128},  //
-                           {32, 32, 32, 256}
-                       )
+                       frien::AssertInputSizeModule<4>({32, 8, 8, 128})
                    ),
                }),
                std::make_shared<frien::ModuleList>(frien::ModuleList::Container{
                    std::make_shared<frien::Convolution>(128, frien::Vec2{3, 3}),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>(
-                           {32, 8, 8, 128},  //
-                           {32, 32, 32, 256}
-                       )
+                       frien::AssertInputSizeModule<4>({32, 8, 8, 128})
                    ),
                    std::make_shared<frien::UpSample2D>(frien::Vec2{2, 2}),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>(
-                           {32, 16, 16, 128},  //
-                           {32, 32, 32, 256}
-                       )
+                       frien::AssertInputSizeModule<4>({32, 16, 16, 128})
                    ),
                    std::make_shared<frien::Convolution>(128, frien::Vec2{3, 3}),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>(
-                           {32, 16, 16, 3},  //
-                           {32, 32, 32, 256}
-                       )
+                       frien::AssertInputSizeModule<4>({32, 16, 16, 3})
                    ),
                    std::make_shared<frien::UpSample2D>(frien::Vec2{2, 2}),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>(
-                           {32, 32, 32, 256},  //
-                           {32, 32, 32, 256}
-                       )
+                       frien::AssertInputSizeModule<4>({32, 32, 32, 256})
                    ),
                    std::make_shared<frien::Convolution>(
                        3, frien::Vec2{3, 3}, 1, 1, false
                    ),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>(
-                           {32, 32, 32, 3},  //
-                           {32, 32, 32, 256}
-                       )
+                       frien::AssertInputSizeModule<4>({32, 32, 32, 3})
                    ),
                })}
           )

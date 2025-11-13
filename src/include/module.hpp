@@ -89,14 +89,11 @@ namespace frien {
        public:
         using ContainerType = std::array<size_t, NDIM>;
         ContainerType expected_size_forward;
-        ContainerType expected_size_backward;
 
         AssertInputSizeModule(
-            ContainerType expected_size_forward,
-            ContainerType expected_size_backward
+            ContainerType expected_size_forward
         )
-            : expected_size_forward(expected_size_forward),
-              expected_size_backward(expected_size_backward)
+            : expected_size_forward(expected_size_forward)
         {
         }
 
@@ -119,12 +116,12 @@ namespace frien {
         {
             assert(
                 std::ranges::equal(
-                    input->getSize(), this->expected_size_backward
+                    input->getSize(), this->expected_size_forward
                 ) &&
                 std::format(
                     "Backward tensor mismatch. Expect {}, got {}",
                     input->getSize(),
-                    expected_size_backward
+                    this->expected_size_forward
                 )
                     .c_str()
             );
