@@ -2,8 +2,8 @@
 #include <ranges>
 #include <vector>
 
-#include "utils.hpp"
 #include "tensor.hpp"
+#include "utils.hpp"
 
 namespace frien {
     class AdamOptimizer {
@@ -25,7 +25,9 @@ namespace frien {
         std::vector<ParamDict> params;
         size_t time = 0;
 
-        AdamOptimizer(const RangeOf<Tensor> auto parameters, HyperParams hyper_param)
+        AdamOptimizer(
+            const RangeOf<Tensor> auto parameters, HyperParams hyper_param
+        )
             : hyper_params(hyper_param),
               params(
                   parameters | std::ranges::views::transform(
@@ -43,7 +45,6 @@ namespace frien {
         {
         }
 
-        auto step() -> void;
-
+        auto step() -> void;  // TODO
     };
 };  // namespace frien

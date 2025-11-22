@@ -21,7 +21,7 @@ namespace frien {
             strides;  // https://docs.pytorch.org/docs/stable/generated/torch.Tensor.stride.html#torch-tensor-stride
         std::unique_ptr<size_t[]> sizes;
 
-        [[nodiscard]] auto get(std::span<size_t> idx) const -> float;
+        [[nodiscard]] auto get(std::span<size_t> idx) const -> float;  // TODO
 
         [[nodiscard]] auto getSize() const -> std::span<size_t>
         {
@@ -33,7 +33,7 @@ namespace frien {
             return {this->strides.get(), this->ndim};
         }
 
-        auto zero() -> void;
+        auto zero() -> void;  // TODO
 
         auto zeroGrad() -> void
         {
@@ -42,9 +42,9 @@ namespace frien {
             }
         }
 
-        auto freeStorage(float* storage) -> void;
-        auto save(std::ofstream) const -> void;
-        auto load(std::ifstream) -> void;
+        auto freeStorage(float* storage) -> void;  // TODO
+        auto save(std::ofstream) const -> void;    // TODO
+        auto load(std::ifstream) -> void;          // TODO
 
         ~Tensor_()
         {
@@ -67,8 +67,8 @@ namespace frien {
         Tensor_(
             std::span<const size_t> sizes,
             bool enable_grad = false,
-            float* storage = nullptr // Alloc if null else copy
-        );
+            float* storage = nullptr  // Alloc if null else copy
+        );                            // TODO
     };
 
     auto make_tensor(
