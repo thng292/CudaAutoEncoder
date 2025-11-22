@@ -18,7 +18,7 @@ namespace frien {
         auto operator=(const Module&) -> Module& = default;
         auto operator=(Module&&) -> Module& = default;
         virtual ~Module() = default;
-        virtual auto getPrarams() -> std::vector<Tensor>;
+        virtual auto getPrarams() -> std::vector<Tensor> = 0;
         virtual auto forward(Tensor input) -> Tensor = 0;
         virtual auto backward(Tensor input) -> Tensor = 0;
         virtual auto zeroGrad() -> void = 0;
@@ -90,9 +90,7 @@ namespace frien {
         using ContainerType = std::array<size_t, NDIM>;
         ContainerType expected_size_forward;
 
-        AssertInputSizeModule(
-            ContainerType expected_size_forward
-        )
+        AssertInputSizeModule(ContainerType expected_size_forward)
             : expected_size_forward(expected_size_forward)
         {
         }
@@ -132,7 +130,8 @@ namespace frien {
         auto getPrarams() -> std::vector<Tensor> override { return {}; }
 
         auto save(std::ofstream& file) const -> size_t override { return 0; }
-        void load(std::ifstream &file) override {}
+
+        void load(std::ifstream& file) override {}
     };
 
 }  // namespace frien
