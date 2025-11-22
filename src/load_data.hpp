@@ -1,7 +1,11 @@
 #pragma once
-#include <cstdint>
+#include <array>
 #include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <ranges>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -28,11 +32,15 @@ namespace frien {
         static constexpr size_t IMAGE_WIDTH = 32;
         static constexpr size_t IMAGE_HEIGHT = 32;
         static constexpr size_t IMAGE_SIZE = IMAGE_WIDTH * IMAGE_HEIGHT;
+        static constexpr size_t NUM_CHANNELS = 3;
+        static constexpr size_t TOTAL_IMAGE_BYTES =
+            IMAGE_SIZE * NUM_CHANNELS;  // 3072
         static constexpr size_t NUM_LABEL = 10;
+        static constexpr size_t RECORD_SIZE = 1 + TOTAL_IMAGE_BYTES;  // 3073
 
         struct Row {
             size_t label;
-            std::array<uint8_t, IMAGE_SIZE> image;
+            std::array<uint8_t, TOTAL_IMAGE_BYTES> image;
         };
 
         std::vector<std::string> labels;
@@ -42,75 +50,54 @@ namespace frien {
 
         CIFAR10_Dataset(std::string_view path)
         {
-            // TODO
-            this->train.rows.resize(64);
-            this->test.rows.resize(16);
+            // Initialize labels
+            this->labels = {
+                "airplane", "automobile", "bird",  "cat",  "deer",
+                "dog",      "frog",       "horse", "ship", "truck"
+            };
+
+            // Load training data from 5 batch files
+            for (int i = 1; i <= 5; i++) {
+                auto batch_file = std::filesystem::path(path) /
+                                  ("data_batch_" + std::to_string(i) + ".bin");
+                loadBatch(batch_file.string(), this->train.rows);
+            }
+
+            // Load test data
+            auto test_file = std::filesystem::path(path) / "test_batch.bin";
+            loadBatch(test_file.string(), this->test.rows);
         };
+
+       private:
+        auto loadBatch(const std::string& filename, std::vector<Row>& target)
+            -> void
+        {
+            std::ifstream file(filename, std::ios::binary);
+            if (!file.is_open()) {
+                throw std::runtime_error("Could not open file: " + filename);
+            }
+
+            // Read until end of file
+            while (file.peek() != EOF) {
+                Row row;
+
+                // Read label (1 byte)
+                uint8_t label_byte;
+                file.read(reinterpret_cast<char*>(&label_byte), 1);
+                row.label = static_cast<size_t>(label_byte);
+
+                // Read image data (3072 bytes)
+                file.read(
+                    reinterpret_cast<char*>(row.image.data()),
+                    TOTAL_IMAGE_BYTES
+                );
+
+                if (file.gcount() == TOTAL_IMAGE_BYTES) {
+                    target.push_back(std::move(row));
+                }
+            }
+
+            file.close();
+        }
     };
 }  // namespace frien
-
-
-// struct Batched {
-//     std::span<T> dataset_split;
-//     size_t batch_size;
-
-//     struct Iterator {
-//         std::span<T> batched;
-//         size_t batch_size;
-//         size_t pos = 0;
-
-//         std::span<T> operator*() const
-//         {
-//             return batched.subspan(pos, batch_size);
-//         }
-
-//         auto operator->() -> std::span<T> { return *this; }
-
-//         auto operator++() -> Iterator&
-//         {
-//             if (this->pos <= batched.size()) {
-//                 this->pos += this->batch_size;
-//             }
-//             return *this;
-//         }
-
-//         auto operator++(int) -> Iterator
-//         {
-//             Iterator tmp = *this;
-//             ++(*this);
-//             return tmp;
-//         }
-
-//         friend auto operator==(const Iterator& a, const Iterator& b)
-//             -> bool
-//         {
-//             return a.pos == b.pos and
-//                    a.batched.data() == b.batched.data() and
-//                    a.batched.size() == b.batched.size();
-//         };
-
-//         friend auto operator!=(const Iterator& a, const Iterator& b)
-//             -> bool
-//         {
-//             return not(a == b);
-//         };
-//     };
-
-//     [[nodiscard]] auto begin() const -> Iterator
-//     {
-//         return {
-//             .batched = this->dataset_split,
-//             .batch_size = this->batch_size
-//         };
-//     }
-
-//     [[nodiscard]] auto end() const -> Iterator
-//     {
-//         return {
-//             .batched = this->dataset_split,
-//             .batch_size = this->batch_size,
-//             .pos = (this->dataset_split.size() / this->batch_size + 1) *
-//                    this->batch_size
-//         };
-//     }
-// };
