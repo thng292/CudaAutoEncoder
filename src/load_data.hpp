@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <ranges>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,11 +28,15 @@ namespace frien {
         static constexpr size_t IMAGE_WIDTH = 32;
         static constexpr size_t IMAGE_HEIGHT = 32;
         static constexpr size_t IMAGE_SIZE = IMAGE_WIDTH * IMAGE_HEIGHT;
+        static constexpr size_t NUM_CHANNELS = 3;
+        static constexpr size_t TOTAL_IMAGE_BYTES =
+            IMAGE_SIZE * NUM_CHANNELS;  // 3072
         static constexpr size_t NUM_LABEL = 10;
+        static constexpr size_t RECORD_SIZE = 1 + TOTAL_IMAGE_BYTES;  // 3073
 
         struct Row {
             size_t label;
-            std::array<uint8_t, IMAGE_SIZE> image;
+            std::array<uint8_t, TOTAL_IMAGE_BYTES> image;
         };
 
         std::vector<std::string> labels;
