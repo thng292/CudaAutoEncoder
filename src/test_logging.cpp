@@ -1,13 +1,14 @@
-#include "logging.hpp"
-
 #include <thread>
 #include <vector>
+
+#include "logging.hpp"
 
 // -------------------------------------------------------------------------
 // Usage Example
 // -------------------------------------------------------------------------
 
-void worker_thread(int id) {
+void worker_thread(int id)
+{
     LogInfo("Worker thread {} started processing", id);
     std::this_thread::sleep_for(std::chrono::milliseconds(100 * id));
     if (id % 2 == 0) {
@@ -16,7 +17,8 @@ void worker_thread(int id) {
     LogInfo("Worker thread {} finished", id);
 }
 
-int main() {
+int main()
+{
     // 1. Initialize Logger
     Logger::Init("app_debug.log", true);
     Logger::SetLogLevel(LogLevel::DEBUG);
@@ -39,11 +41,11 @@ int main() {
     // 4. Test Thread Safety
     LogInfo("Starting thread pool test...");
     std::vector<std::thread> threads;
-    for(int i = 1; i <= 5; ++i) {
+    for (int i = 1; i <= 5; ++i) {
         threads.emplace_back(worker_thread, i);
     }
 
-    for(auto& t : threads) {
+    for (auto& t : threads) {
         t.join();
     }
 

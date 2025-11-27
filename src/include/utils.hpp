@@ -6,7 +6,8 @@
 
 namespace frien {
     template <typename R, typename V>
-    concept RangeOf = std::ranges::range<R> && std::same_as<std::ranges::range_value_t<R>, V>;
+    concept RangeOf =
+        std::ranges::range<R> && std::same_as<std::ranges::range_value_t<R>, V>;
 
     // clang-format off
     union Vec2 {
@@ -23,7 +24,8 @@ namespace frien {
     auto to_int(std::ranges::forward_range auto num_str) -> std::optional<T>
     {
         auto res = T{};
-        const auto [_, err] = std::from_chars(num_str.begin(), num_str.end(), res);
+        const auto [_, err] =
+            std::from_chars(num_str.begin(), num_str.end(), res);
         if (err == std::errc{}) {
             return res;
         }
