@@ -8,12 +8,13 @@ pub fn build(b: *std.Build) !void {
     const cuda_arch = b.option([]const u8, "cuda-arch", "cuda version e.g. sm_75") orelse "native";
 
     const run_step = b.step("run", "Run the app");
+
     const clean_step = b.step("clean", "Clean cache");
     clean_step.dependOn(&b.addRemoveDirTree(b.path(b.cache_root.path.?)).step);
 
-    const tidy_step = b.step("tidy", "Run clang tidy");
-    const clang_tidy = b.addSystemCommand(&.{ "clang-tidy", "--fix" });
-    tidy_step.dependOn(&clang_tidy.step);
+    const fmt_step = b.step("fmt", "Run clang format");
+    const clang_fmt = b.addSystemCommand(&.{ "sh", "-c", "find . -iname '*.hpp' -o -iname '*.cpp' -o -iname '*.cu' | xargs clang-format -i" });
+    fmt_step.dependOn(&clang_fmt.step);
 
     var files_to_compile = try get_file_to_compile(b, version);
 
@@ -23,10 +24,6 @@ pub fn build(b: *std.Build) !void {
         }
         files_to_compile.deinit(b.allocator);
     }
-    for (files_to_compile.items) |file| {
-        clang_tidy.addFileArg(b.path(file));
-    }
-    clang_tidy.addArgs(&.{ "--", "--cuda-host-only", "--no-cuda-version-check" });
 
     if (b.verbose) {
         std.debug.print("Building version: {}\n", .{version});
@@ -41,8 +38,6 @@ pub fn build(b: *std.Build) !void {
             .link_libcpp = true,
         }),
     });
-
-    _ = zcc.createStep(b, "cdb", try b.allocator.dupe(*std.Build.Step.Compile, &.{exe}));
 
     // exe.root_module.addIncludePath(b.path("src/include"));
     exe.root_module.addLibraryPath(
@@ -109,6 +104,8 @@ pub fn build(b: *std.Build) !void {
         run_cmd.addArgs(args);
     }
     run_step.dependOn(&run_cmd.step);
+
+    _ = zcc.createStep(b, "cdb", try b.allocator.dupe(*std.Build.Step.Compile, &.{exe}));
 }
 
 const kernel_version_str: []const u8 = "kernel/v";
