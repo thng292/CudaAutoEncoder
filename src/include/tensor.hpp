@@ -107,7 +107,6 @@ namespace frien {
             this->enable_grad = enable_grad;
 
             this->sizes = std::make_unique<size_t[]>(this->ndim);
-            this->strides = std::make_unique<size_t[]>(this->ndim);
 
             size_t numel = 1;
             if (this->ndim > 0) {
@@ -117,7 +116,6 @@ namespace frien {
 
                 size_t current_stride = 1;
                 for (long i = this->ndim - 1; i >= 0; --i) {
-                    this->strides[i] = current_stride;
                     current_stride *= this->sizes[i];
                     numel *= this->sizes[i];
                 }
@@ -157,5 +155,6 @@ namespace frien {
         float* storage = nullptr
     ) -> Tensor
     {
-        return Tensor_::make(size_vec, enable_grad, storage);
+        return Tensor_::make(sizes, enable_grad, storage);
     }
+}
