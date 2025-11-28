@@ -63,7 +63,7 @@ namespace frien {
     auto preCheck(Tensor a, Tensor b) -> void
     {
         assert(
-            std::ranges::equal(a->getSize(), b->getSize()) &&
+            equalRage(a->getSize(), b->getSize()) &&
             std::format(
                 "Tensor mismatch. Expect {}, got {}",
                 formatRange(a->getSize()),

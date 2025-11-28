@@ -21,6 +21,21 @@ namespace frien {
         return res;
     }
 
+    template <class R1, class R2>
+    auto equalRage(const R1& r_a, const R2& r_b) -> bool
+    {
+        size_t r_a_size = r_a.size();
+        if (r_a.size() != r_b.size()) {
+            return false;
+        }
+        for (size_t i = 0; i < r_a_size; i++) {
+            if (r_a[i] != r_b[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // clang-format off
     union Vec2 {
         struct { size_t x, y; };

@@ -27,26 +27,10 @@ namespace frien {
 
         AdamOptimizer(
             const RangeOf<Tensor> auto parameters, HyperParams hyper_param
-        )
-            : hyper_params(hyper_param),
-              param_dicts(
-                  parameters | std::ranges::views::transform(
-                                   [](const Tensor& tensor) -> ParamDict {
-                                       const auto tensor_size =
-                                           tensor->getSize();
-                                       return ParamDict{
-                                           .parmeter = tensor,
-                                           .m = frien::make_tensor(tensor_size),
-                                           .v = frien::make_tensor(tensor_size)
-                                       };
-                                   }
-                               )
-              )
-        {
-        }
+        );
 
         auto step() -> void;  // TODO
-    private:
+       private:
         auto fusedMUpdate(Tensor m, Tensor grad) -> void;
         auto fusedVUpdate(Tensor v, Tensor grad) -> void;
         auto fusedParamUpdate(ParamDict& param_dict) -> void;

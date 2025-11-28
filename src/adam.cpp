@@ -1,8 +1,24 @@
-#include "include/adam.hpp"
+#include "adam.hpp"
 
 #include <cmath>
 
-#include "include/tensor.hpp"
+#include "tensor.hpp"
+
+frien::AdamOptimizer::AdamOptimizer(
+    const RangeOf<Tensor> auto parameters, HyperParams hyper_param
+)
+    : hyper_params(hyper_param), param_dicts(parameters.size())
+{
+    for (size_t i = 0; i < parameters.size(); i++) {
+        auto& tensor = parameters[i];
+        const auto tensor_size = tensor->getSize();
+        param_dicts[i] = ParamDict{
+            .parmeter = tensor,
+            .m = frien::make_tensor(tensor_size),
+            .v = frien::make_tensor(tensor_size)
+        };
+    }
+}
 
 auto frien::AdamOptimizer::step() -> void
 {

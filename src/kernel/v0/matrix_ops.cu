@@ -3,8 +3,8 @@
 #include <format>
 #include <ranges>
 
-#include "../../include/matrix_ops.hpp"
-#include "../../include/utils.hpp"
+#include "matrix_ops.hpp"
+#include "utils.hpp"
 
 namespace frien {
 

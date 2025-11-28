@@ -1,9 +1,9 @@
 #include <cmath>
 #include <cstddef>
 
-#include "../../include/adam.hpp"
-#include "../../include/matrix_ops.hpp"
-#include "../../include/tensor.hpp"
+#include "adam.hpp"
+#include "matrix_ops.hpp"
+#include "tensor.hpp"
 
 namespace frien {
     auto AdamOptimizer::fusedMUpdate(Tensor m, Tensor grad) -> void

@@ -9,7 +9,6 @@ pub fn build(b: *std.Build) !void {
     const cuda_arch = b.option([]const u8, "cuda-arch", "cuda version e.g. sm_75") orelse "native";
 
     const run_step = b.step("run", "Run the app");
-
     const clean_step = b.step("clean", "Clean cache");
     clean_step.dependOn(&b.addRemoveDirTree(b.path(b.cache_root.path.?)).step);
 
@@ -40,6 +39,16 @@ pub fn build(b: *std.Build) !void {
         }),
     });
     exe.addIncludePath(b.path("src/include"));
+
+    b.getInstallStep().dependOn(&exe.step);
+    b.installArtifact(exe);
+
+    const run_cmd = b.addRunArtifact(exe);
+    run_cmd.step.dependOn(b.getInstallStep());
+    if (b.args) |args| {
+        run_cmd.addArgs(args);
+    }
+    run_step.dependOn(&run_cmd.step);
 
     _ = zcc.createStep(b, "cdb", try b.allocator.dupe(*std.Build.Step.Compile, &.{exe}));
 
@@ -98,6 +107,7 @@ pub fn build(b: *std.Build) !void {
                 "-c", // Compile only
                 // "-Xcompiler",
                 "--std=c++20",
+                "-Isrc/include",
                 "-o",
             });
 
@@ -107,14 +117,6 @@ pub fn build(b: *std.Build) !void {
             exe.step.dependOn(&nvcc.step);
         }
     }
-    b.getInstallStep().dependOn(&exe.step);
-    b.installArtifact(exe);
-    const run_cmd = b.addRunArtifact(exe);
-    run_cmd.step.dependOn(b.getInstallStep());
-    if (b.args) |args| {
-        run_cmd.addArgs(args);
-    }
-    run_step.dependOn(&run_cmd.step);
 }
 
 const kernel_version_str: []const u8 = "kernel/v";
