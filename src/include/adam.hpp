@@ -46,5 +46,10 @@ namespace frien {
         }
 
         auto step() -> void;  // TODO
+    private:
+        auto fusedMUpdate(Tensor m, Tensor grad) -> void;
+        auto fusedVUpdate(Tensor v, Tensor grad) -> void;
+        auto fusedParamUpdate(ParamDict& param_dict) -> void;
     };
+
 };  // namespace frien

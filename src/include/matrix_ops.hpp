@@ -1,6 +1,7 @@
 #pragma once
 
 #include "tensor.hpp"
+#include "utils.hpp"
 
 namespace frien {
 
@@ -58,4 +59,17 @@ namespace frien {
     // auto matmulInplace(Tensor a, Tensor b) -> Tensor;
     auto elemPow(Tensor a, float pow_) -> Tensor;
     auto elemSqrtInplace(Tensor a) -> Tensor;
+
+    auto preCheck(Tensor a, Tensor b) -> void
+    {
+        assert(
+            std::ranges::equal(a->getSize(), b->getSize()) &&
+            std::format(
+                "Tensor mismatch. Expect {}, got {}",
+                formatRange(a->getSize()),
+                formatRange(b->getSize())
+            )
+                .c_str()
+        );
+    }
 }  // namespace frien

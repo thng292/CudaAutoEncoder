@@ -1,14 +1,11 @@
 #pragma once
-#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstdio>
 #include <fstream>
 #include <initializer_list>
 #include <memory>
-#include <ranges>
 #include <span>
-#include <vector>
 
 namespace frien {
     struct Tensor_;
@@ -24,7 +21,7 @@ namespace frien {
         // https://docs.pytorch.org/docs/stable/generated/torch.Tensor.stride.html#torch-tensor-stride
         std::unique_ptr<size_t[]> sizes;
 
-        [[nodiscard]] auto get(std::span<size_t> idxs) const -> size_t
+        [[nodiscard]] auto getFlatIdx(std::span<size_t> idxs) const -> size_t
         {
             assert(idxs.size() == this->ndim);
             size_t res = 0;
@@ -60,13 +57,7 @@ namespace frien {
 
         [[nodiscard]] auto copy() const -> Tensor;  // TODO
 
-        auto zero() -> void
-        {
-            size_t numel = 1;
-            for (size_t i = 0; i < this->ndim; ++i) numel *= this->sizes[i];
-
-            std::fill(this->storage.get(), this->storage.get() + numel, 0.0f);
-        }
+        auto zero() -> void;  // TODO
 
         auto zeroGrad() -> void
         {
@@ -101,43 +92,7 @@ namespace frien {
             std::span<const size_t> input_sizes,
             bool enable_grad = false,
             float* input_storage = nullptr
-        )
-        {
-            this->ndim = input_sizes.size();
-            this->enable_grad = enable_grad;
-
-            this->sizes = std::make_unique<size_t[]>(this->ndim);
-
-            size_t numel = 1;
-            if (this->ndim > 0) {
-                for (size_t i = 0; i < this->ndim; ++i) {
-                    this->sizes[i] = input_sizes[i];
-                }
-
-                size_t current_stride = 1;
-                for (long i = this->ndim - 1; i >= 0; --i) {
-                    current_stride *= this->sizes[i];
-                    numel *= this->sizes[i];
-                }
-            }
-
-            float* raw_ptr = new float[numel];
-            if (input_storage != nullptr) {
-                std::copy(input_storage, input_storage + numel, raw_ptr);
-            } else {
-                std::fill(raw_ptr, raw_ptr + numel, 0.0f);
-            }
-            this->storage.reset(raw_ptr);
-
-            if (enable_grad) {
-                std::vector<size_t> size_vec(
-                    this->sizes.get(), this->sizes.get() + this->ndim
-                );
-                this->grad = Tensor_::make(size_vec, false, nullptr);
-            } else {
-                this->grad = nullptr;
-            }
-        }
+        );  // TODO
     };
 
     auto make_tensor(
@@ -157,4 +112,4 @@ namespace frien {
     {
         return Tensor_::make(sizes, enable_grad, storage);
     }
-}
+}  // namespace frien

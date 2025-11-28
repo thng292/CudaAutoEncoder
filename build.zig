@@ -5,6 +5,7 @@ pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
     const version = b.option(usize, "version", "Version to build") orelse 0;
+    const cdb = b.option(bool, "cdb", "Run cdb") orelse false;
     const cuda_arch = b.option([]const u8, "cuda-arch", "cuda version e.g. sm_75") orelse "native";
 
     const run_step = b.step("run", "Run the app");
@@ -82,11 +83,13 @@ pub fn build(b: *std.Build) !void {
             if (b.verbose) {
                 std.debug.print("Added an cu file: {s}\n", .{file});
             }
-            exe.root_module.addCSourceFile(.{
-                .file = b.path(file),
-                .flags = &.{ "-std=c++23", "-stdlib=libstdc++" },
-                .language = .cpp,
-            });
+            if (cdb) {
+                exe.root_module.addCSourceFile(.{
+                    .file = b.path(file),
+                    .flags = &.{ "-std=c++23", "-stdlib=libstdc++", "--cuda-gpu-arch=sm_75" },
+                    .language = .cpp,
+                });
+            }
             const nvcc = b.addSystemCommand(&.{"nvcc"});
             nvcc.addFileArg(b.path(file));
 

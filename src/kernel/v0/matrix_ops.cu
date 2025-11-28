@@ -40,19 +40,6 @@ namespace frien {
         return a;
     }
 
-    auto preCheck(Tensor a, Tensor b) -> void
-    {
-        assert(
-            std::ranges::equal(a->getSize(), b->getSize()) &&
-            std::format(
-                "Forward tensor mismatch. Expect {}, got {}",
-                formatRange(a->getSize()),
-                formatRange(b->getSize())
-            )
-                .c_str()
-        );
-    }
-
     auto operator+=(Tensor a, Tensor b) -> Tensor
     {
         preCheck(a, b);
