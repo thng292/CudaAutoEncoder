@@ -1,12 +1,40 @@
 
 #pragma once
 #include <charconv>
+#include <format>
 #include <iterator>
 #include <ranges>
 
 namespace frien {
     template <typename R, typename V>
-    concept RangeOf = std::ranges::range<R> && std::same_as<std::ranges::range_value_t<R>, V>;
+    concept RangeOf =
+        std::ranges::range<R> && std::same_as<std::ranges::range_value_t<R>, V>;
+
+    template <class Range>
+    auto formatRange(const Range& range) -> std::string
+    {
+        auto res = std::string("{");
+        for (const auto& it : range) {
+            res += std::format("{}, ", it);
+        }
+        res += "}";
+        return res;
+    }
+
+    template <class R1, class R2>
+    auto equalRage(const R1& r_a, const R2& r_b) -> bool
+    {
+        size_t r_a_size = r_a.size();
+        if (r_a.size() != r_b.size()) {
+            return false;
+        }
+        for (size_t i = 0; i < r_a_size; i++) {
+            if (r_a[i] != r_b[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     // clang-format off
     union Vec2 {
@@ -23,7 +51,8 @@ namespace frien {
     auto to_int(std::ranges::forward_range auto num_str) -> std::optional<T>
     {
         auto res = T{};
-        const auto [_, err] = std::from_chars(num_str.begin(), num_str.end(), res);
+        const auto [_, err] =
+            std::from_chars(num_str.begin(), num_str.end(), res);
         if (err == std::errc{}) {
             return res;
         }

@@ -1,4 +1,3 @@
-
 #pragma once
 #include <array>
 #include <cassert>
@@ -8,6 +7,7 @@
 #include <vector>
 
 #include "tensor.hpp"
+#include "utils.hpp"
 
 namespace frien {
     class Module {
@@ -31,57 +31,19 @@ namespace frien {
         using Container = std::vector<std::shared_ptr<Module>>;
         Container module_list;
 
-        ModuleList(Container module_list) : module_list(std::move(module_list))
-        {
-        }
+        ModuleList(Container module_list);
 
-        auto forward(Tensor input) -> Tensor override
-        {
-            for (const auto& layer : this->module_list) {
-                input = layer->forward(input);
-            }
-            return input;
-        }
+        auto forward(Tensor input) -> Tensor override;
 
-        auto backward(Tensor input) -> Tensor override
-        {
-            for (const auto& layer : this->module_list) {
-                input = layer->backward(input);
-            }
-            return input;
-        }
+        auto backward(Tensor input) -> Tensor override;
 
-        void zeroGrad() override
-        {
-            for (const auto& layer : this->module_list) {
-                layer->zeroGrad();
-            }
-        }
+        auto zeroGrad() -> void override;
 
-        auto getPrarams() -> std::vector<Tensor> override
-        {
-            auto res = std::vector<Tensor>();
-            for (const auto& layer : this->module_list) {
-                res.append_range(layer->getPrarams());
-            }
-            return res;
-        }
+        auto getPrarams() -> std::vector<Tensor> override;
 
-        auto save(std::ofstream& file) const -> size_t override
-        {
-            size_t written = 0;
-            for (const auto& layer : this->module_list) {
-                written += layer->save(file);
-            }
-            return written;
-        }
+        auto save(std::ofstream& file) const -> size_t override;
 
-        void load(std::ifstream& file) override
-        {
-            for (const auto& layer : this->module_list) {
-                layer->load(file);
-            }
-        }
+        void load(std::ifstream& file) override;
     };
 
     template <size_t NDIM>
@@ -98,13 +60,11 @@ namespace frien {
         auto forward(Tensor input) -> Tensor override
         {
             assert(
-                std::ranges::equal(
-                    input->getSize(), this->expected_size_forward
-                ) &&
+                equalRage(input->getSize(), this->expected_size_forward) &&
                 std::format(
                     "Forward tensor mismatch. Expect {}, got {}",
-                    input->getSize(),
-                    expected_size_forward
+                    formatRange(input->getSize()),
+                    formatRange(expected_size_forward)
                 )
                     .c_str()
             );
@@ -113,13 +73,11 @@ namespace frien {
         auto backward(Tensor input) -> Tensor override
         {
             assert(
-                std::ranges::equal(
-                    input->getSize(), this->expected_size_forward
-                ) &&
+                equalRage(input->getSize(), this->expected_size_forward) &&
                 std::format(
                     "Backward tensor mismatch. Expect {}, got {}",
-                    input->getSize(),
-                    this->expected_size_forward
+                    formatRange(input->getSize()),
+                    formatRange(this->expected_size_forward)
                 )
                     .c_str()
             );

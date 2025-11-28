@@ -11,16 +11,26 @@
 #include <string>
 #include <string_view>
 
-#define LogDebug(fmt, ...) \
-    Logger::Debug(std::source_location::current(), fmt __VA_OPT__(,) __VA_ARGS__)
-#define LogInfo(fmt, ...) \
-    Logger::Info(std::source_location::current(), fmt __VA_OPT__(,) __VA_ARGS__)
-#define LogWarn(fmt, ...) \
-    Logger::Warn(std::source_location::current(), fmt __VA_OPT__(,) __VA_ARGS__)
-#define LogError(fmt, ...) \
-    Logger::Error(std::source_location::current(), fmt __VA_OPT__(,) __VA_ARGS__)
-#define LogCritical(fmt, ...) \
-    Logger::Critical(std::source_location::current(), fmt __VA_OPT__(,) __VA_ARGS__)
+#define LogDebug(fmt, ...)                                              \
+    Logger::Debug(                                                      \
+        std::source_location::current(), fmt __VA_OPT__(, ) __VA_ARGS__ \
+    )
+#define LogInfo(fmt, ...)                                               \
+    Logger::Info(                                                       \
+        std::source_location::current(), fmt __VA_OPT__(, ) __VA_ARGS__ \
+    )
+#define LogWarn(fmt, ...)                                               \
+    Logger::Warn(                                                       \
+        std::source_location::current(), fmt __VA_OPT__(, ) __VA_ARGS__ \
+    )
+#define LogError(fmt, ...)                                              \
+    Logger::Error(                                                      \
+        std::source_location::current(), fmt __VA_OPT__(, ) __VA_ARGS__ \
+    )
+#define LogCritical(fmt, ...)                                           \
+    Logger::Critical(                                                   \
+        std::source_location::current(), fmt __VA_OPT__(, ) __VA_ARGS__ \
+    )
 
 /**
  * @brief Log Level Enum

@@ -5,15 +5,16 @@ pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
     const version = b.option(usize, "version", "Version to build") orelse 0;
+    const cdb = b.option(bool, "cdb", "Run cdb") orelse false;
     const cuda_arch = b.option([]const u8, "cuda-arch", "cuda version e.g. sm_75") orelse "native";
 
     const run_step = b.step("run", "Run the app");
     const clean_step = b.step("clean", "Clean cache");
     clean_step.dependOn(&b.addRemoveDirTree(b.path(b.cache_root.path.?)).step);
 
-    const tidy_step = b.step("tidy", "Run clang tidy");
-    const clang_tidy = b.addSystemCommand(&.{ "clang-tidy", "--fix" });
-    tidy_step.dependOn(&clang_tidy.step);
+    const fmt_step = b.step("fmt", "Run clang format");
+    const clang_fmt = b.addSystemCommand(&.{ "sh", "-c", "find . -not -path '*/.*' -type f -iname '*.hpp' -o -type f -iname '*.cpp' -o -type f -iname '*.cu' | xargs clang-format -i" });
+    fmt_step.dependOn(&clang_fmt.step);
 
     var files_to_compile = try get_file_to_compile(b, version);
 
@@ -23,10 +24,6 @@ pub fn build(b: *std.Build) !void {
         }
         files_to_compile.deinit(b.allocator);
     }
-    for (files_to_compile.items) |file| {
-        clang_tidy.addFileArg(b.path(file));
-    }
-    clang_tidy.addArgs(&.{ "--", "--cuda-host-only", "--no-cuda-version-check" });
 
     if (b.verbose) {
         std.debug.print("Building version: {}\n", .{version});
@@ -41,6 +38,17 @@ pub fn build(b: *std.Build) !void {
             .link_libcpp = true,
         }),
     });
+    exe.addIncludePath(b.path("src/include"));
+
+    b.getInstallStep().dependOn(&exe.step);
+    b.installArtifact(exe);
+
+    const run_cmd = b.addRunArtifact(exe);
+    run_cmd.step.dependOn(b.getInstallStep());
+    if (b.args) |args| {
+        run_cmd.addArgs(args);
+    }
+    run_step.dependOn(&run_cmd.step);
 
     _ = zcc.createStep(b, "cdb", try b.allocator.dupe(*std.Build.Step.Compile, &.{exe}));
 
@@ -84,6 +92,13 @@ pub fn build(b: *std.Build) !void {
             if (b.verbose) {
                 std.debug.print("Added an cu file: {s}\n", .{file});
             }
+            if (cdb) {
+                exe.root_module.addCSourceFile(.{
+                    .file = b.path(file),
+                    .flags = &.{ "-std=c++23", "-stdlib=libstdc++", "--cuda-gpu-arch=sm_75" },
+                    .language = .cpp,
+                });
+            }
             const nvcc = b.addSystemCommand(&.{"nvcc"});
             nvcc.addFileArg(b.path(file));
 
@@ -92,6 +107,7 @@ pub fn build(b: *std.Build) !void {
                 "-c", // Compile only
                 // "-Xcompiler",
                 "--std=c++20",
+                "-Isrc/include",
                 "-o",
             });
 
@@ -101,14 +117,6 @@ pub fn build(b: *std.Build) !void {
             exe.step.dependOn(&nvcc.step);
         }
     }
-    b.getInstallStep().dependOn(&exe.step);
-    b.installArtifact(exe);
-    const run_cmd = b.addRunArtifact(exe);
-    run_cmd.step.dependOn(b.getInstallStep());
-    if (b.args) |args| {
-        run_cmd.addArgs(args);
-    }
-    run_step.dependOn(&run_cmd.step);
 }
 
 const kernel_version_str: []const u8 = "kernel/v";
