@@ -18,16 +18,17 @@ auto frien::AdamOptimizer::step() -> void
     const auto epsilon = this->hyper_params.epsilon;
 
     for (auto param_dict : this->param_dicts) {
-        // param_dict.m = beta_1 * param_dict.m + (1 - beta_1) * param_dict.parmeter->grad;
+        // param_dict.m = beta_1 * param_dict.m + (1 - beta_1) *
+        // param_dict.parmeter->grad;
         param_dict.m *= beta_1;
         param_dict.m += (1 - beta_1) * param_dict.parmeter->grad;
         // Can improve using fused kernel
 
-        // param_dict.v = beta_2 * param_dict.v + (1 - beta_2) * elemPow(param_dict.parmeter->grad, 2);
+        // param_dict.v = beta_2 * param_dict.v + (1 - beta_2) *
+        // elemPow(param_dict.parmeter->grad, 2);
         param_dict.v *= beta_2;
         param_dict.v += (1 - beta_2) * elemPow(param_dict.parmeter->grad, 2);
         // Can improve using fused kernel
-
 
         auto m_hat = param_dict.m / (1.F - std::pow(beta_1, float(this->time)));
         // Can improve using fused kernel

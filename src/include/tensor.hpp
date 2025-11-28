@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstdio>
@@ -8,8 +9,6 @@
 #include <ranges>
 #include <span>
 #include <vector>
-#include <algorithm> // Thêm thư viện này để dùng std::fill, std::copy
-#include <stdexcept> // Thêm để ném ngoại lệ nếu cần
 
 namespace frien {
     struct Tensor_;
@@ -65,7 +64,7 @@ namespace frien {
         {
             size_t numel = 1;
             for (size_t i = 0; i < this->ndim; ++i) numel *= this->sizes[i];
-            
+
             std::fill(this->storage.get(), this->storage.get() + numel, 0.0f);
         }
 
@@ -101,7 +100,7 @@ namespace frien {
         Tensor_(
             std::span<const size_t> input_sizes,
             bool enable_grad = false,
-            float* input_storage = nullptr  
+            float* input_storage = nullptr
         )
         {
             this->ndim = input_sizes.size();
@@ -133,7 +132,9 @@ namespace frien {
             this->storage.reset(raw_ptr);
 
             if (enable_grad) {
-                std::vector<size_t> size_vec(this->sizes.get(), this->sizes.get() + this->ndim);
+                std::vector<size_t> size_vec(
+                    this->sizes.get(), this->sizes.get() + this->ndim
+                );
                 this->grad = Tensor_::make(size_vec, false, nullptr);
             } else {
                 this->grad = nullptr;
@@ -158,4 +159,3 @@ namespace frien {
     {
         return Tensor_::make(size_vec, enable_grad, storage);
     }
-

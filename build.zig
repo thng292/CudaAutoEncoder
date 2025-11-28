@@ -13,7 +13,7 @@ pub fn build(b: *std.Build) !void {
     clean_step.dependOn(&b.addRemoveDirTree(b.path(b.cache_root.path.?)).step);
 
     const fmt_step = b.step("fmt", "Run clang format");
-    const clang_fmt = b.addSystemCommand(&.{ "sh", "-c", "find . -iname '*.hpp' -o -iname '*.cpp' -o -iname '*.cu' | xargs clang-format -i" });
+    const clang_fmt = b.addSystemCommand(&.{ "sh", "-c", "find . -not -path '*/.*' -type f -iname '*.hpp' -o -type f -iname '*.cpp' -o -type f -iname '*.cu' | xargs clang-format -i" });
     fmt_step.dependOn(&clang_fmt.step);
 
     var files_to_compile = try get_file_to_compile(b, version);
