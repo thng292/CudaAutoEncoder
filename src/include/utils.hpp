@@ -1,6 +1,7 @@
 
 #pragma once
 #include <charconv>
+#include <format>
 #include <iterator>
 #include <ranges>
 
@@ -8,6 +9,17 @@ namespace frien {
     template <typename R, typename V>
     concept RangeOf =
         std::ranges::range<R> && std::same_as<std::ranges::range_value_t<R>, V>;
+
+    template <class Range>
+    auto formatRange(const Range& range) -> std::string
+    {
+        auto res = std::string("{");
+        for (const auto& it : range) {
+            res += std::format("{}, ", it);
+        }
+        res += "}";
+        return res;
+    }
 
     // clang-format off
     union Vec2 {

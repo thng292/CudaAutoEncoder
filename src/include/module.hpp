@@ -1,4 +1,3 @@
-
 #pragma once
 #include <array>
 #include <cassert>
@@ -8,6 +7,7 @@
 #include <vector>
 
 #include "tensor.hpp"
+#include "utils.hpp"
 
 namespace frien {
     class Module {
@@ -103,8 +103,8 @@ namespace frien {
                 ) &&
                 std::format(
                     "Forward tensor mismatch. Expect {}, got {}",
-                    input->getSize(),
-                    expected_size_forward
+                    formatRange(input->getSize()),
+                    formatRange(expected_size_forward)
                 )
                     .c_str()
             );
@@ -118,8 +118,8 @@ namespace frien {
                 ) &&
                 std::format(
                     "Backward tensor mismatch. Expect {}, got {}",
-                    input->getSize(),
-                    this->expected_size_forward
+                    formatRange(input->getSize()),
+                    formatRange(this->expected_size_forward)
                 )
                     .c_str()
             );

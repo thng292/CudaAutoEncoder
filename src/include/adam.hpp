@@ -22,14 +22,14 @@ namespace frien {
         };
 
         HyperParams hyper_params;
-        std::vector<ParamDict> params;
+        std::vector<ParamDict> param_dicts;
         size_t time = 0;
 
         AdamOptimizer(
             const RangeOf<Tensor> auto parameters, HyperParams hyper_param
         )
             : hyper_params(hyper_param),
-              params(
+              param_dicts(
                   parameters | std::ranges::views::transform(
                                    [](const Tensor& tensor) -> ParamDict {
                                        const auto tensor_size =

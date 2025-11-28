@@ -2,7 +2,7 @@
 
 ## Install Zig
 
-Check out [the install script](/install-zig.sh) or do it yourself, check out <https://ziglang.org/download/>
+Check out [the install script](/scripts/install-zig.sh) or do it yourself, check out <https://ziglang.org/download/>
 
 ## How to build
 

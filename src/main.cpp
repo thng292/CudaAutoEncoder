@@ -150,6 +150,7 @@ auto main(int argc, char** argv) -> int
     const auto num_epoch = frien::to_int<size_t>(args.at("epoch")).value();
     for (size_t epoch = 0; epoch < num_epoch; epoch++) {
         for (const auto& batch : batched_train) {
+            model.zeroGrad();
             Tensor prediction = model.forward(batch.images);
             auto loss = mseLoss(prediction, batch.images);
             model.backward(loss.loss);

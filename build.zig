@@ -38,6 +38,9 @@ pub fn build(b: *std.Build) !void {
             .link_libcpp = true,
         }),
     });
+    exe.addIncludePath(b.path("src/include"));
+
+    _ = zcc.createStep(b, "cdb", try b.allocator.dupe(*std.Build.Step.Compile, &.{exe}));
 
     // exe.root_module.addIncludePath(b.path("src/include"));
     exe.root_module.addLibraryPath(
@@ -79,6 +82,11 @@ pub fn build(b: *std.Build) !void {
             if (b.verbose) {
                 std.debug.print("Added an cu file: {s}\n", .{file});
             }
+            exe.root_module.addCSourceFile(.{
+                .file = b.path(file),
+                .flags = &.{ "-std=c++23", "-stdlib=libstdc++" },
+                .language = .cpp,
+            });
             const nvcc = b.addSystemCommand(&.{"nvcc"});
             nvcc.addFileArg(b.path(file));
 
@@ -104,8 +112,6 @@ pub fn build(b: *std.Build) !void {
         run_cmd.addArgs(args);
     }
     run_step.dependOn(&run_cmd.step);
-
-    _ = zcc.createStep(b, "cdb", try b.allocator.dupe(*std.Build.Step.Compile, &.{exe}));
 }
 
 const kernel_version_str: []const u8 = "kernel/v";
