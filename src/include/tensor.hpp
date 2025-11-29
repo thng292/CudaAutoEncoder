@@ -67,8 +67,8 @@ namespace frien {
         }
 
         static auto freeStorage(float* storage) -> void;  // TODO
-        auto save(std::ofstream) const -> void;           // TODO
-        auto load(std::ifstream) -> void;                 // TODO
+        auto save(std::ofstream&) const -> size_t;        // TODO
+        auto load(std::ifstream&) -> void;                // TODO
 
         ~Tensor_()
         {
