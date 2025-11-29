@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <vector>
 
 #include "module.hpp"
 #include "tensor.hpp"
@@ -15,6 +16,8 @@ namespace frien {
         size_t stride;
         bool activation;
 
+        std::vector<Tensor> filters;
+
        public:
         Convolution(
             size_t num_filter,
@@ -22,21 +25,19 @@ namespace frien {
             size_t padding = 1,
             size_t stride = 1,
             bool activation = true
-        )
-            : num_filter(num_filter),
-              filter_size(filter_size),
-              padding(padding),
-              stride(stride),
-              activation(activation)
+        );
+
+        auto forward(Tensor input) -> Tensor override;   // TODO
+        auto backward(Tensor input) -> Tensor override;  // TODO
+        auto zeroGrad() -> void override;
+
+        auto getPrarams() -> std::vector<Tensor> override
         {
+            return this->filters;
         }
 
-        auto forward(Tensor input) -> Tensor override;            // TODO
-        auto backward(Tensor input) -> Tensor override;           // TODO
-        auto zeroGrad() -> void override;                         // TODO
-        auto getPrarams() -> std::vector<Tensor> override;        // TODO
-        auto save(std::ofstream& file) const -> size_t override;  // TODO
-        auto load(std::ifstream& file) -> void override;          // TODO
+        auto save(std::ofstream& file) const -> size_t override;
+        auto load(std::ifstream& file) -> void override;
     };
 
 };  // namespace frien
