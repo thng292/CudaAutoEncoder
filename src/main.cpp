@@ -88,13 +88,13 @@ struct ProcessedBatch {
     Tensor images;
 };
 
-auto toBatchedTensor(
-    frien::chunk_view<frien::DatasetSplit<frien::CIFAR10_Dataset::Row>>& row
-) -> ProcessedBatch
-{
-    // TODO: Convert to tensor and normalize
-    return {};
-}
+// auto toBatchedTensor(
+//     frien::chunk_view<frien::DatasetSplit<frien::CIFAR10_Dataset::Row>>& row
+// ) -> ProcessedBatch
+// {
+//     // TODO: Convert to tensor and normalize
+//     return {};
+// }
 
 struct LossResult {
     float for_display;
@@ -141,6 +141,9 @@ auto main(int argc, char** argv) -> int
         dataset.train | frien::chunk(batch_size) |
         std::views::transform([](const auto& batch) -> ProcessedBatch {
             // TODO
+            // R...G...B... -> RGB RGB ... RGB
+            // Normalize in range [0, 1]
+            // 
             return {};
         });
 

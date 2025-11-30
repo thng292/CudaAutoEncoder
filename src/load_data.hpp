@@ -6,6 +6,11 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <fstream>
+#include <filesystem>
+#include <iostream>
+#include <algorithm>
+#include <array>
 
 namespace frien {
     template <typename T>
@@ -44,11 +49,6 @@ namespace frien {
         DatasetSplit<Row> train;
         DatasetSplit<Row> test;
 
-        CIFAR10_Dataset(std::string_view path)
-        {
-            // TODO: Delete the below & put your implementation here
-            this->train.rows.resize(64);
-            this->test.rows.resize(16);
-        };
+        CIFAR10_Dataset(std::string_view path);
     };
 }  // namespace frien
