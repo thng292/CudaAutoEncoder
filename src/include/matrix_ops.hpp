@@ -55,8 +55,7 @@ namespace frien {
 
     auto operator/(Tensor a, Tensor b) -> Tensor { return a->copy() /= b; }
 
-    // auto matmul(Tensor a, Tensor b) -> Tensor;
-    // auto matmulInplace(Tensor a, Tensor b) -> Tensor;
+    auto matmul(Tensor a, Tensor b) -> Tensor;
     auto elemPow(Tensor a, float pow_) -> Tensor;
     auto elemSqrtInplace(Tensor a) -> Tensor;
 
