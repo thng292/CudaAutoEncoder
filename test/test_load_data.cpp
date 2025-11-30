@@ -1,12 +1,34 @@
 #include <iostream>
+#include <fstream>
 
 #include "../src/load_data.hpp"
+
+void save_ppm(const frien::CIFAR10_Dataset::Row& row, const std::string& filename) {
+    std::ofstream file(filename);
+    if (!file) {
+        std::cerr << "Could not write to " << filename << "\n";
+        return;
+    }
+
+    file << "P3\n" << 32 << " " << 32 << "\n255\n";
+
+    for (size_t y = 0; y < 32; ++y) {
+        for (size_t x = 0; x < 32; ++x) {
+            size_t idx = y * 32 + x;
+            int r = row.image[idx];
+            int g = row.image[idx + 1024];
+            int b = row.image[idx + 2048];
+            file << r << " " << g << " " << b << " ";
+        }
+        file << "\n";
+    }
+}
 
 int main(int argc, char** argv)
 {
     if (argc < 2) {
         std::cerr << "Usage: " << argv[0] << " <path-to-cifar10-dataset>\n";
-        std::cerr << "Example: " << argv[0] << " ./cifar-10-batches-bin\n";
+        std::cerr << "Example: " << argv[0] << " ./cifar-10-binary";
         return 1;
     }
 
@@ -76,6 +98,14 @@ int main(int argc, char** argv)
             if (count > 3) break;
             std::cout << "  Sample " << count << ": label=" << row.label << " ("
                       << dataset.labels[row.label] << ")\n";
+        }
+
+        // Test 6: Export sample images
+        std::cout << "\n=== Test 6: Export Sample Images ===\n";
+        for (size_t i = 0; i < 5 && i < dataset.train.rows.size(); ++i) {
+            std::string filename = "sample_" + std::to_string(i) + "_" + dataset.labels[dataset.train.rows[i].label] + ".ppm";
+            save_ppm(dataset.train.rows[i], filename);
+            std::cout << "  Saved " << filename << "\n";
         }
 
         std::cout << "\n=== All Tests Completed ===\n";

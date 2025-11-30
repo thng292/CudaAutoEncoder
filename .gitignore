@@ -1,3 +1,11 @@
+# data
+*.gz
+cifar-10-binary
+*.ppm
+felix.sh
+# Execute
+*.exe
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

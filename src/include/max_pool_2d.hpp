@@ -9,6 +9,7 @@ namespace frien {
     class MaxPool2D : public Module {
         Vec2 size;
         size_t stride;
+        Tensor input_cache;
 
        public:
         MaxPool2D(Vec2 size, size_t stride) : size(size), stride(stride) {}
