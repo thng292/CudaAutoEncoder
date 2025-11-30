@@ -2,27 +2,36 @@
 
 namespace frien {
 
-    void read_cifar10_batch(const std::filesystem::path& filepath, std::vector<CIFAR10_Dataset::Row>& rows) {
+    void read_cifar10_batch(
+        const std::filesystem::path& filepath,
+        std::vector<CIFAR10_Dataset::Row>& rows
+    )
+    {
         std::ifstream file(filepath, std::ios::binary);
         if (!file.is_open()) {
-            throw std::runtime_error("Failed to open file: " + filepath.string());
+            throw std::runtime_error(
+                "Failed to open file: " + filepath.string()
+            );
         }
 
         std::vector<uint8_t> buffer(CIFAR10_Dataset::RECORD_SIZE);
-        
-        while (file.read(reinterpret_cast<char*>(buffer.data()), CIFAR10_Dataset::RECORD_SIZE)) {
+
+        while (file.read(
+            reinterpret_cast<char*>(buffer.data()), CIFAR10_Dataset::RECORD_SIZE
+        )) {
             CIFAR10_Dataset::Row row;
             row.label = static_cast<size_t>(buffer[0]);
-            
+
             // Use ranges and views for cleaner copy
             auto image_data = buffer | std::views::drop(1);
             std::ranges::copy(image_data, row.image.begin());
-            
+
             rows.push_back(std::move(row));
         }
     }
 
-    CIFAR10_Dataset::CIFAR10_Dataset(std::string_view path) {
+    CIFAR10_Dataset::CIFAR10_Dataset(std::string_view path)
+    {
         std::filesystem::path base_path(path);
         std::filesystem::path data_path = base_path;
 
@@ -41,9 +50,11 @@ namespace frien {
                 break;
             }
         }
-        
+
         if (!found) {
-             std::cerr << "Warning: Could not find data_batch_1.bin in common locations. Trying: " << data_path << "\n";
+            std::cerr << "Warning: Could not find data_batch_1.bin in common "
+                         "locations. Trying: "
+                      << data_path << "\n";
         }
 
         // Read labels from batches.meta.txt
@@ -57,10 +68,19 @@ namespace frien {
                 }
             }
         } else {
-            std::cerr << "Warning: Could not open " << meta_path << ". Using default labels.\n";
+            std::cerr << "Warning: Could not open " << meta_path
+                      << ". Using default labels.\n";
             labels = {
-                "airplane", "automobile", "bird", "cat", "deer",
-                "dog", "frog", "horse", "ship", "truck"
+                "airplane",
+                "automobile",
+                "bird",
+                "cat",
+                "deer",
+                "dog",
+                "frog",
+                "horse",
+                "ship",
+                "truck"
             };
         }
 
@@ -75,4 +95,4 @@ namespace frien {
         read_cifar10_batch(data_path / "test_batch.bin", test.rows);
     }
 
-}
+}  // namespace frien
