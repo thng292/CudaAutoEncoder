@@ -49,10 +49,7 @@ namespace frien {
         this->storage.reset(raw_ptr);
 
         if (enable_grad) {
-            std::vector<size_t> sizes_vec(
-                input_sizes.begin(), input_sizes.end()
-            );
-            this->grad = Tensor_::make(sizes_vec, false, nullptr);
+            this->grad = Tensor_::make(this->getSize(), false, nullptr);
         } else {
             this->grad = nullptr;
         }
