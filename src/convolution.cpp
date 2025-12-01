@@ -15,8 +15,12 @@ namespace frien {
 
     auto Convolution::zeroGrad() -> void
     {
-        this->filters->zeroGrad();
-        this->bias->zeroGrad();
+        if (this->filters) {
+            this->filters->zeroGrad();
+        }
+        if (this->bias) {
+            this->bias->zeroGrad();
+        }
     }
 
     auto Convolution::save(std::ofstream& file) const -> size_t
@@ -59,6 +63,7 @@ namespace frien {
         // BxHxWxC => replace Channel
 
         assert(input->ndim == 4);
+        this->_cached_input = input;
         auto input_size = input->getSize();
         auto output_size = std::array<size_t, 4>{};
 
@@ -80,14 +85,19 @@ namespace frien {
         output_size[3] = this->num_filter;
 
         if (equalRage(output_size, this->_intermediate->getSize())) {
-            this->_intermediate->zero();
+            // DO NOTHING, set Bias will take care of this
+            // this->_intermediate->zero();
         } else {
+            // enable_grad = false => skip random filling
             this->_intermediate = make_tensor(output_size, false);
+            // Has to set grad manually as enable grad is false
+            if (!this->_intermediate->grad) {
+                this->_intermediate->grad = make_tensor(output_size, false);
+            }
         }
 
-        const auto batch_size = input_size[0];
-
-        this->implicitGEMMConvolution(
+        this->setBias(this->_intermediate);
+        this->addImplicitGEMMConvolution(
             input, this->_intermediate
         );  // Write to _intermediate
 
@@ -98,6 +108,7 @@ namespace frien {
     auto Convolution::backward(Tensor input) -> Tensor
     {
         this->reluBackward(input);
+        this->biasBackward(input);
         this->matmulBackward(input);
         return input;
     }

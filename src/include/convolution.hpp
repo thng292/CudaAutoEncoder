@@ -44,11 +44,15 @@ namespace frien {
 
        private:
         Tensor _intermediate = nullptr;
+        Tensor _cached_input = nullptr;
         Tensor _cached_output = nullptr;
 
-        auto implicitGEMMConvolution(Tensor batched_images, Tensor output)
+        auto addImplicitGEMMConvolution(Tensor batched_images, Tensor output)
             -> void;
+        auto setBias(Tensor input) -> void;
         auto matmulBackward(Tensor input) -> void;
+        auto biasBackward(Tensor input) -> void;
+
         auto relu(Tensor input, Tensor output) -> void;
         auto reluBackward(Tensor input) -> void;
     };
