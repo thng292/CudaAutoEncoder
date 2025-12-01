@@ -48,7 +48,9 @@ namespace frien {
 
         auto implicitGEMMConvolution(Tensor batched_images, Tensor output)
             -> void;
+        auto matmulBackward(Tensor input) -> void;
         auto relu(Tensor input, Tensor output) -> void;
+        auto reluBackward(Tensor input) -> void;
     };
 
 };  // namespace frien

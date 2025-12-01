@@ -95,6 +95,11 @@ namespace frien {
         return this->_cached_output;
     }
 
-    auto Convolution::backward(Tensor input) -> Tensor { return input; }
+    auto Convolution::backward(Tensor input) -> Tensor
+    {
+        this->reluBackward(input);
+        this->matmulBackward(input);
+        return input;
+    }
 
 }  // namespace frien

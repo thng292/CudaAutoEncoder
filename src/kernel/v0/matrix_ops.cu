@@ -111,10 +111,10 @@ namespace frien {
 
 // Tiled matmul
 #pragma omp parallel for
-        for (size_t row = 0; row < m; row += tile_size) {
+        for (size_t row = 0; row < m; row += tile_size) {  // Tile x
 #pragma omp parallel for
-            for (size_t col = 0; col < k; col += tile_size) {
-                for (size_t t = 0; t < n; t += tile_size) {
+            for (size_t col = 0; col < k; col += tile_size) {  // Tile y
+                for (size_t t = 0; t < n; t += tile_size) {    // Tile pos
                     for (size_t i = 0; i < tile_size && (row + i) < m; ++i) {
                         for (size_t j = 0; j < tile_size && (col + j) < k;
                              ++j) {
