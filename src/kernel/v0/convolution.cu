@@ -66,6 +66,7 @@ namespace frien {
         // https://docs.nvidia.com/cutlass/latest/media/docs/cpp/implicit_gemm_convolution.html#mapping-convolution-to-gemm
         // Haven't testest, hope it works.
         // C (NPQ, K) = A (NHW, RSC) @ B (RSC, K)
+        // ^output      ^input         ^weight
         const auto N = output->sizes[0];         // Batch size
         const auto P = output->sizes[1];         // Output height
         const auto Q = output->sizes[2];         // Output width
@@ -146,7 +147,7 @@ namespace frien {
         // this->filters->grad = cached_input.T  @ output->grad
         // (RSC, K)            = (NHW, RSC).T      (NPQ, K)
         // (RSC, K)            = (RSC, NPQ)        (NPQ, K)
-        // => Swap gemm_m, gemm_n when indexing cached_input
+        // Swap gemm_m and gemm_k (h,w)
 
         const auto N = output->grad->sizes[0];         // Batch size
         const auto P = output->grad->sizes[1];         // Output height
@@ -197,7 +198,7 @@ namespace frien {
                                 uint32_t h = f(p, r, R, 1, this->padding);
                                 uint32_t w = g(q, s, S, 1, this->padding);
 
-                                auto a_idx = std::array<size_t, 4>{n, h, w, c};
+                                auto a_idx = std::array<size_t, 4>{n, w, h, c};
                                 auto b_idx = std::array<size_t, 4>{k, r, s, c};
                                 auto a_flat_idx =
                                     this->_cached_input->getFlatIdx(a_idx);
