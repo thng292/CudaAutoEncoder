@@ -101,7 +101,11 @@ pub fn build(b: *std.Build) !void {
             }
             const nvcc = b.addSystemCommand(&.{"nvcc"});
             nvcc.addFileArg(b.path(file));
-
+            if (optimize != .Debug) {
+                nvcc.addArg("-O2");
+            } else {
+                nvcc.addArgs(&.{ "-g", "-G" });
+            }
             nvcc.addArgs(&.{
                 try std.fmt.allocPrint(b.allocator, "-arch={s}", .{cuda_arch}),
                 "-c", // Compile only

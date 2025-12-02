@@ -1,9 +1,12 @@
-#include <iostream>
 #include <fstream>
+#include <iostream>
 
 #include "../src/load_data.hpp"
 
-void save_ppm(const frien::CIFAR10_Dataset::Row& row, const std::string& filename) {
+void save_ppm(
+    const frien::CIFAR10_Dataset::Row& row, const std::string& filename
+)
+{
     std::ofstream file(filename);
     if (!file) {
         std::cerr << "Could not write to " << filename << "\n";
@@ -103,7 +106,9 @@ int main(int argc, char** argv)
         // Test 6: Export sample images
         std::cout << "\n=== Test 6: Export Sample Images ===\n";
         for (size_t i = 0; i < 5 && i < dataset.train.rows.size(); ++i) {
-            std::string filename = "sample_" + std::to_string(i) + "_" + dataset.labels[dataset.train.rows[i].label] + ".ppm";
+            std::string filename = "sample_" + std::to_string(i) + "_" +
+                                   dataset.labels[dataset.train.rows[i].label] +
+                                   ".ppm";
             save_ppm(dataset.train.rows[i], filename);
             std::cout << "  Saved " << filename << "\n";
         }

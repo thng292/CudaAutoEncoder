@@ -1,16 +1,16 @@
 #pragma once
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
 #include <ranges>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
-#include <fstream>
-#include <filesystem>
-#include <iostream>
-#include <algorithm>
-#include <array>
 
 namespace frien {
     template <typename T>

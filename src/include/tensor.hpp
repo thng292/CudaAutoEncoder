@@ -55,9 +55,10 @@ namespace frien {
         //     return {this->strides.get(), this->ndim};
         // }
 
-        [[nodiscard]] auto copy() const -> Tensor;  // TODO
+        [[nodiscard]] auto copy() const -> Tensor;
+        auto copyFrom(Tensor from) const -> void;
 
-        auto zero() -> void;  // TODO
+        auto zero() -> void;
 
         auto zeroGrad() -> void
         {
@@ -66,9 +67,9 @@ namespace frien {
             }
         }
 
-        static auto freeStorage(float* storage) -> void;  // TODO
-        auto save(std::ofstream& file) const -> void;           // TODO
-        auto load(std::ifstream& file) -> void;                 // TODO
+        static auto freeStorage(float* storage) -> void;
+        auto save(std::ofstream& file) const -> size_t;
+        auto load(std::ifstream& file) -> void;
 
         ~Tensor_()
         {
@@ -92,7 +93,7 @@ namespace frien {
             std::span<const size_t> input_sizes,
             bool enable_grad = false,
             float* input_storage = nullptr
-        );  // TODO
+        );
     };
 
     auto make_tensor(

@@ -72,9 +72,7 @@ class AutoEncoder : public frien::ModuleList {
                    std::make_shared<frien::AssertInputSizeModule<4>>(
                        frien::AssertInputSizeModule<4>({32, 32, 32, 256})
                    ),
-                   std::make_shared<frien::Convolution>(
-                       3, frien::Vec2{3, 3}, 1, 1, false
-                   ),
+                   std::make_shared<frien::Convolution>(3, frien::Vec2{3, 3}),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
                        frien::AssertInputSizeModule<4>({32, 32, 32, 3})
                    ),
@@ -143,7 +141,7 @@ auto main(int argc, char** argv) -> int
             // TODO
             // R...G...B... -> RGB RGB ... RGB
             // Normalize in range [0, 1]
-            // 
+            //
             return {};
         });
 
