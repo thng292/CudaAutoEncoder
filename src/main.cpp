@@ -8,7 +8,7 @@
 #include "args_parser.hpp"
 #include "include/adam.hpp"
 #include "include/convolution.hpp"
-#include "include/max_pool_2d.hpp"
+#include "include/max_pool.hpp"
 #include "include/module.hpp"
 #include "include/tensor.hpp"
 #include "include/upsample.hpp"

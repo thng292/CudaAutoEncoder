@@ -1,6 +1,6 @@
 #include <iostream>
 
-#include "include/max_pool_2d.hpp"
+#include "include/max_pool.hpp"
 
 int main()
 {
