@@ -147,7 +147,7 @@ namespace frien {
         // this->filters->grad = cached_input.T  @ output->grad
         // (RSC, K)            = (NHW, RSC).T      (NPQ, K)
         // (RSC, K)            = (RSC, NPQ)        (NPQ, K)
-        // Swap gemm_m and gemm_k (h,w)
+        // Swap gemm_m and gemm_k
 
         const auto N = output->grad->sizes[0];         // Batch size
         const auto P = output->grad->sizes[1];         // Output height
@@ -175,8 +175,8 @@ namespace frien {
                         for (uint32_t gemm_k = tile_c;
                              gemm_k < GEMM_K && gemm_k < (tile_c + tile_size);
                              ++gemm_k) {
-                            uint32_t n = gemm_m / (P * Q);
-                            uint32_t npq_residual = gemm_m % (P * Q);
+                            uint32_t n = gemm_k / (P * Q);
+                            uint32_t npq_residual = gemm_k % (P * Q);
 
                             uint32_t p = npq_residual / Q;
                             uint32_t q = npq_residual % Q;
@@ -187,9 +187,9 @@ namespace frien {
                                  gemm_n < GEMM_N &&
                                  gemm_n < (tile_p + tile_size);
                                  ++gemm_n) {
-                                uint32_t k = gemm_k;
+                                uint32_t k = gemm_m;
 
-                                uint32_t c = gemm_n / (R * S);
+                                uint32_t c = gemm_m / (R * S);
                                 uint32_t crs_residual = gemm_n % (R * S);
 
                                 uint32_t r = crs_residual / S;
@@ -198,7 +198,7 @@ namespace frien {
                                 uint32_t h = f(p, r, R, 1, this->padding);
                                 uint32_t w = g(q, s, S, 1, this->padding);
 
-                                auto a_idx = std::array<size_t, 4>{n, w, h, c};
+                                auto a_idx = std::array<size_t, 4>{n, h, w, c};
                                 auto b_idx = std::array<size_t, 4>{k, r, s, c};
                                 auto a_flat_idx =
                                     this->_cached_input->getFlatIdx(a_idx);
