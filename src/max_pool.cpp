@@ -13,11 +13,18 @@ auto MaxPool2D::forward(Tensor input) -> Tensor {
     size_t W = input_sizes[2];
     size_t C = input_sizes[3];
 
+    // Basic validity assertions for parameters
+    assert(this->size.y >= 1 && this->size.x >= 1);
+    assert(this->stride >= 1);
+    // Valid pooling (no padding): windows must fit
+    assert(H >= this->size.y && W >= this->size.x);
     size_t H_out = (H - this->size.y) / this->stride + 1;
     size_t W_out = (W - this->size.x) / this->stride + 1;
+    // Ensure output dims are positive
+    assert(H_out >= 1 && W_out >= 1);
 
     std::vector<size_t> output_sizes = {N, H_out, W_out, C};
-    Tensor output = make_tensor(output_sizes, input->enable_grad);
+    Tensor output = make_tensor(output_sizes, false);
     
     auto input_data = input->getStorage();
     auto output_data = output->getStorage();
@@ -39,6 +46,7 @@ auto MaxPool2D::forward(Tensor input) -> Tensor {
                             // NHWC index: n * H * W * C + h * W * C + w * C + c
                             size_t input_idx = n * H * W * C + cur_h * W * C + cur_w * C + c;
                             float val = input_data[input_idx];
+                            // Tie-breaking: keep first max (stable)
                             if (val > max_val) {
                                 max_val = val;
                             }
@@ -99,6 +107,7 @@ auto MaxPool2D::backward(Tensor grad_output) -> Tensor {
                             
                             size_t input_idx = n * H * W * C + cur_h * W * C + cur_w * C + c;
                             float val = input_data[input_idx];
+                            // Tie-breaking: keep first max (stable)
                             if (val > max_val) {
                                 max_val = val;
                                 max_idx = input_idx;
