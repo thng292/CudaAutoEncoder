@@ -25,8 +25,7 @@ auto MaxPool2D::forward(Tensor input) -> Tensor {
     // Ensure output dims are positive
     assert(H_out >= 1 && W_out >= 1);
 
-    std::vector<size_t> output_sizes = {N, H_out, W_out, C};
-    Tensor output = make_tensor(output_sizes, false);
+    Tensor output = make_tensor({N, H_out, W_out, C}, false);
     
     auto input_data = input->getStorage();
     auto output_data = output->getStorage();
