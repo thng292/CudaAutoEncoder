@@ -6,8 +6,7 @@
 
 namespace frien {
 
-auto MaxPool2D::forward(Tensor input) -> Tensor {
-    this->input_cache = input;
+auto MaxPool2D::maxPoolForward(Tensor input, Tensor output) -> void {
     auto input_sizes = input->getSize();
     // NHWC layout
     size_t N = input_sizes[0];
@@ -15,17 +14,9 @@ auto MaxPool2D::forward(Tensor input) -> Tensor {
     size_t W = input_sizes[2];
     size_t C = input_sizes[3];
 
-    // Basic validity assertions for parameters
-    assert(this->size.y >= 1 && this->size.x >= 1);
-    assert(this->stride >= 1);
-    // Valid pooling (no padding): windows must fit
-    assert(H >= this->size.y && W >= this->size.x);
-    size_t H_out = (H - this->size.y) / this->stride + 1;
-    size_t W_out = (W - this->size.x) / this->stride + 1;
-    // Ensure output dims are positive
-    assert(H_out >= 1 && W_out >= 1);
-
-    Tensor output = make_tensor({N, H_out, W_out, C}, false);
+    auto output_sizes = output->getSize();
+    size_t H_out = output_sizes[1];
+    size_t W_out = output_sizes[2];
     
     auto input_data = input->getStorage();
     auto output_data = output->getStorage();
@@ -61,16 +52,10 @@ auto MaxPool2D::forward(Tensor input) -> Tensor {
             }
         }
     }
-
-    return output;
 }
 
-auto MaxPool2D::backward(Tensor grad_output) -> Tensor {
-    if (!this->input_cache) {
-        return nullptr;
-    }
-    
-    auto input = this->input_cache;
+auto MaxPool2D::maxPoolBackward(Tensor grad_output, Tensor grad_input) -> void {
+    auto input = this->_cached_input;
     auto input_sizes = input->getSize();
     // NHWC layout - (Batch, Height, Width, Channel)
     size_t N = input_sizes[0];
@@ -81,9 +66,6 @@ auto MaxPool2D::backward(Tensor grad_output) -> Tensor {
     auto grad_output_sizes = grad_output->getSize();
     size_t H_out = grad_output_sizes[1];
     size_t W_out = grad_output_sizes[2];
-
-    Tensor grad_input = make_tensor(input_sizes, false);
-    // make_tensor initializes to 0
 
     auto input_data = input->getStorage();
     auto grad_output_data = grad_output->getStorage();
@@ -128,8 +110,6 @@ auto MaxPool2D::backward(Tensor grad_output) -> Tensor {
             }
         }
     }
-    
-    return grad_input;
 }
 
 } // namespace frien
