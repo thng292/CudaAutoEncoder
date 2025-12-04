@@ -128,7 +128,7 @@ auto MaxPool2D::maxPoolForward(Tensor input, Tensor output) -> void {
         (int)this->stride
     );
     
-    cudaDeviceSynchronize();
+    // cudaDeviceSynchronize();
 }
 
 auto MaxPool2D::maxPoolBackward(Tensor grad_output, Tensor grad_input) -> void {
@@ -158,7 +158,7 @@ auto MaxPool2D::maxPoolBackward(Tensor grad_output, Tensor grad_input) -> void {
         (int)this->stride
     );
 
-    cudaDeviceSynchronize();
+    // cudaDeviceSynchronize();
 }
 
 } // namespace frien
