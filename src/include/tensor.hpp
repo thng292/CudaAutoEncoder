@@ -25,7 +25,7 @@ namespace frien {
         {
             assert(idxs.size() == this->ndim);
             size_t res = 0;
-            for (int i = 0; i < this->ndim; i++) {
+            for (size_t i = 0; i < this->ndim; i++) {
                 res += idxs[i] * this->sizes[i];
             }
             return res;
@@ -96,7 +96,7 @@ namespace frien {
         );
     };
 
-    auto make_tensor(
+    inline auto make_tensor(
         std::span<const size_t> sizes,
         bool enable_grad = false,
         float* storage = nullptr
@@ -105,7 +105,7 @@ namespace frien {
         return Tensor_::make(sizes, enable_grad, storage);
     }
 
-    auto make_tensor(
+    inline auto make_tensor(
         std::initializer_list<size_t> sizes,
         bool enable_grad = false,
         float* storage = nullptr
