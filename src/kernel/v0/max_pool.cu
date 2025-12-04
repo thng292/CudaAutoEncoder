@@ -82,8 +82,7 @@ auto MaxPool2D::backward(Tensor grad_output) -> Tensor {
     size_t H_out = grad_output_sizes[1];
     size_t W_out = grad_output_sizes[2];
 
-    std::vector<size_t> grad_sizes = {input_sizes.begin(), input_sizes.end()};
-    Tensor grad_input = make_tensor(grad_sizes, false);
+    Tensor grad_input = make_tensor(input_sizes, false);
     // make_tensor initializes to 0
 
     auto input_data = input->getStorage();
