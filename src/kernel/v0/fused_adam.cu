@@ -2,7 +2,6 @@
 #include <cstddef>
 
 #include "adam.hpp"
-#include "matrix_ops.hpp"
 #include "tensor.hpp"
 
 namespace frien {

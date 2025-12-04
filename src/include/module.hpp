@@ -1,8 +1,8 @@
 #pragma once
 #include <array>
 #include <cassert>
-#include <format>
 #include <fstream>
+#include <iostream>
 #include <memory>
 #include <vector>
 
@@ -18,7 +18,7 @@ namespace frien {
         auto operator=(const Module&) -> Module& = default;
         auto operator=(Module&&) -> Module& = default;
         virtual ~Module() = default;
-        virtual auto getPrarams() -> std::vector<Tensor> = 0;
+        virtual auto getPrarams() const -> std::vector<Tensor> = 0;
         virtual auto forward(Tensor input) -> Tensor = 0;
         virtual auto backward(Tensor input) -> Tensor = 0;
         virtual auto zeroGrad() -> void = 0;
@@ -39,7 +39,7 @@ namespace frien {
 
         auto zeroGrad() -> void override;
 
-        auto getPrarams() -> std::vector<Tensor> override;
+        auto getPrarams() const -> std::vector<Tensor> override;
 
         auto save(std::ofstream& file) const -> size_t override;
 
@@ -61,31 +61,27 @@ namespace frien {
         {
             assert(
                 equalRage(input->getSize(), this->expected_size_forward) &&
-                std::format(
-                    "Forward tensor mismatch. Expect {}, got {}",
-                    formatRange(input->getSize()),
-                    formatRange(expected_size_forward)
-                )
-                    .c_str()
+                (std::cerr << "Forward tensor mismatch. Expect: "
+                           << formatRange(input->getSize()) << " got: "
+                           << formatRange(expected_size_forward) << ".")
             );
+            return input;
         }
 
         auto backward(Tensor input) -> Tensor override
         {
             assert(
                 equalRage(input->getSize(), this->expected_size_forward) &&
-                std::format(
-                    "Backward tensor mismatch. Expect {}, got {}",
-                    formatRange(input->getSize()),
-                    formatRange(this->expected_size_forward)
-                )
-                    .c_str()
+                (std::cerr << "Backward tensor mismatch. Expect: "
+                           << formatRange(input->getSize()) << " got: "
+                           << formatRange(expected_size_forward) << ".")
             );
+            return input;
         }
 
         void zeroGrad() override {}
 
-        auto getPrarams() -> std::vector<Tensor> override { return {}; }
+        auto getPrarams() const -> std::vector<Tensor> override { return {}; }
 
         auto save(std::ofstream& file) const -> size_t override { return 0; }
 

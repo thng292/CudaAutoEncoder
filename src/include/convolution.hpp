@@ -34,9 +34,9 @@ namespace frien {
         auto backward(Tensor input) -> Tensor override;
         auto zeroGrad() -> void override;
 
-        auto getPrarams() -> std::vector<Tensor> override
+        auto getPrarams() const -> std::vector<Tensor> override
         {
-            return {this->filters};
+            return {this->filters, this->bias};
         }
 
         auto save(std::ofstream& file) const -> size_t override;

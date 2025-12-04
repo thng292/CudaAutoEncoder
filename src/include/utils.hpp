@@ -1,9 +1,11 @@
-
 #pragma once
+
 #include <charconv>
-#include <format>
+#include <chrono>
+#include <functional>
 #include <iterator>
 #include <ranges>
+#include <sstream>
 
 namespace frien {
     template <typename R, typename V>
@@ -13,12 +15,12 @@ namespace frien {
     template <class Range>
     auto formatRange(const Range& range) -> std::string
     {
-        auto res = std::string("{");
+        auto res = std::stringstream("{");
         for (const auto& it : range) {
-            res += std::format("{}, ", it);
+            res << it << " ";
         }
-        res += "}";
-        return res;
+        res << "}";
+        return res.str();
     }
 
     template <class R1, class R2>
@@ -179,4 +181,33 @@ namespace frien {
     {
         return chunk_view(std::ranges::views::all(std::forward<R>(r)), n);
     }
+
+    class ScopeTimer {
+        // AI GENERATED
+       private:
+        std::chrono::high_resolution_clock::time_point start_time;
+        std::function<void(std::chrono::milliseconds)> callback;
+
+       public:
+        explicit ScopeTimer(std::function<void(std::chrono::milliseconds)> cb)
+            : start_time(std::chrono::high_resolution_clock::now()),
+              callback(cb)
+        {
+        }
+
+        ~ScopeTimer()
+        {
+            auto end_time = std::chrono::high_resolution_clock::now();
+            auto duration =
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    end_time - start_time
+                );
+            callback(duration);
+        }
+
+        // Delete copy operations
+        ScopeTimer(const ScopeTimer&) = delete;
+        ScopeTimer& operator=(const ScopeTimer&) = delete;
+    };
+
 };  // namespace frien

@@ -5,6 +5,8 @@ cifar-10-binary
 felix.sh
 # Execute
 *.exe
+*.d
+*.out
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

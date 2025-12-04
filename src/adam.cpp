@@ -4,28 +4,23 @@
 
 #include "tensor.hpp"
 
-frien::AdamOptimizer::AdamOptimizer(
-    const RangeOf<Tensor> auto parameters, HyperParams hyper_param
-)
-    : hyper_params(hyper_param), param_dicts(parameters.size())
-{
-    for (size_t i = 0; i < parameters.size(); i++) {
-        auto& tensor = parameters[i];
-        const auto tensor_size = tensor->getSize();
-        param_dicts[i] = ParamDict{
-            .parmeter = tensor,
-            .m = frien::make_tensor(tensor_size),
-            .v = frien::make_tensor(tensor_size)
-        };
-    }
-}
-
 auto frien::AdamOptimizer::step() -> void
 {
+    if (this->param_dicts.empty()) {
+        for (const auto& module : this->modules) {
+            auto params = module->getPrarams();
+            for (auto param : params) {
+                auto size = param->getSize();
+                this->param_dicts.emplace_back(
+                    param, make_tensor(size), make_tensor(size)
+                );
+            }
+        }
+    }
     this->time += 1;
     // Gradient is calculated outside with model.backward()
 
-    for (auto param_dict : this->param_dicts) {
+    for (auto& param_dict : this->param_dicts) {
         // param_dict.m = beta_1 * param_dict.m + (1 - beta_1) *
         // param_dict.parmeter->grad;
         fusedMUpdate(param_dict.m, param_dict.parmeter->grad);
