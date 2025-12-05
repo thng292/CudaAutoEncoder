@@ -11,6 +11,7 @@
 #include "convolution.hpp"
 #include "load_data.hpp"
 #include "logging.hpp"
+#include "loss.hpp"
 #include "max_pool.hpp"
 #include "module.hpp"
 #include "tensor.hpp"
@@ -40,7 +41,9 @@ class AutoEncoder : public frien::ModuleList {
                    std::make_shared<frien::AssertInputSizeModule<4>>(
                        frien::AssertInputSizeModule<4>({32, 32, 32, 3})
                    ),
-                   std::make_shared<frien::Convolution>(256, frien::Vec2{3, 3}),
+                   std::make_shared<frien::Convolution>(
+                       256, frien::Vec2{3, 3}, 1
+                   ),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
                        frien::AssertInputSizeModule<4>({32, 32, 32, 256})
                    ),
@@ -48,7 +51,9 @@ class AutoEncoder : public frien::ModuleList {
                    std::make_shared<frien::AssertInputSizeModule<4>>(
                        frien::AssertInputSizeModule<4>({32, 16, 16, 256})
                    ),
-                   std::make_shared<frien::Convolution>(128, frien::Vec2{3, 3}),
+                   std::make_shared<frien::Convolution>(
+                       128, frien::Vec2{3, 3}, 1
+                   ),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
                        frien::AssertInputSizeModule<4>({32, 16, 16, 128})
                    ),
@@ -58,7 +63,9 @@ class AutoEncoder : public frien::ModuleList {
                    ),
                }),
                std::make_shared<frien::ModuleList>(frien::ModuleList::Container{
-                   std::make_shared<frien::Convolution>(128, frien::Vec2{3, 3}),
+                   std::make_shared<frien::Convolution>(
+                       128, frien::Vec2{3, 3}, 1
+                   ),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
                        frien::AssertInputSizeModule<4>({32, 8, 8, 128})
                    ),
@@ -66,15 +73,19 @@ class AutoEncoder : public frien::ModuleList {
                    std::make_shared<frien::AssertInputSizeModule<4>>(
                        frien::AssertInputSizeModule<4>({32, 16, 16, 128})
                    ),
-                   std::make_shared<frien::Convolution>(128, frien::Vec2{3, 3}),
+                   std::make_shared<frien::Convolution>(
+                       256, frien::Vec2{3, 3}, 1
+                   ),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>({32, 16, 16, 3})
+                       frien::AssertInputSizeModule<4>({32, 16, 16, 256})
                    ),
                    std::make_shared<frien::UpSample2D>(frien::Vec2{2, 2}),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
                        frien::AssertInputSizeModule<4>({32, 32, 32, 256})
                    ),
-                   std::make_shared<frien::Convolution>(3, frien::Vec2{3, 3}),
+                   std::make_shared<frien::Convolution>(
+                       3, frien::Vec2{3, 3}, 1
+                   ),
                    std::make_shared<frien::AssertInputSizeModule<4>>(
                        frien::AssertInputSizeModule<4>({32, 32, 32, 3})
                    ),
@@ -88,24 +99,13 @@ struct ProcessedBatch {
     Tensor images;
 };
 
-// auto toBatchedTensor(
-//     frien::chunk_view<frien::DatasetSplit<frien::CIFAR10_Dataset::Row>>& row
-// ) -> ProcessedBatch
-// {
-//     // TODO: Convert to tensor and normalize
-//     return {};
-// }
-
-struct LossResult {
-    float for_display;
-    Tensor loss;
+struct NullDeleter {
+    void operator()(void const* /*unused*/) const
+    {
+        // Do nothing. The object is static and will be destroyed automatically
+        // when the program terminates.
+    }
 };
-
-auto mseLoss(Tensor prediction, Tensor groundTruth) -> LossResult
-{
-    // TODO
-    return {.for_display = 0, .loss = prediction};
-}
 
 auto main(int argc, char** argv) -> int
 {
@@ -173,15 +173,48 @@ auto main(int argc, char** argv) -> int
                 // R...G...B... -> RGB RGB ... RGB
                 // Normalize in range [0, 1]
                 //
-                return {};
+                size_t current_batch_size = std::ranges::distance(batch);
+                // Shape: B, 32, 32, 3 (NHWC)
+                std::vector<size_t> shape = {current_batch_size, 32, 32, 3};
+                Tensor images = frien::make_tensor(shape, false);
+
+                float* data = images->getStorage().data();
+
+                size_t b = 0;
+                for (const auto& row : batch) {
+                    for (size_t h = 0; h < 32; ++h) {
+                        for (size_t w = 0; w < 32; ++w) {
+                            // CIFAR is CHW: R(1024) G(1024) B(1024)
+                            uint8_t r = row.image[0 * 1024 + h * 32 + w];
+                            uint8_t g = row.image[1 * 1024 + h * 32 + w];
+                            uint8_t b_val = row.image[2 * 1024 + h * 32 + w];
+
+                            // Target is NHWC: b * 32*32*3 + h * 32*3 + w * 3 +
+                            // c
+                            size_t base_idx =
+                                b * 32 * 32 * 3 + h * 32 * 3 + w * 3;
+
+                            // Normalize 0-255 -> 0.0-1.0
+                            data[base_idx + 0] = static_cast<float>(r) / 255.0f;
+                            data[base_idx + 1] = static_cast<float>(g) / 255.0f;
+                            data[base_idx + 2] =
+                                static_cast<float>(b_val) / 255.0f;
+                        }
+                    }
+                    b++;
+                }
+                return ProcessedBatch{.images = images};
             });
 
         LogInfo("Init: model");
         auto model = AutoEncoder();
         LogInfo("Init: optimizer");
         auto optimizer = frien::AdamOptimizer(
-            {std::shared_ptr<frien::Module>(&model)}, {.lr = 1e-4}
+            {std::shared_ptr<frien::Module>(&model, NullDeleter())},
+            {.lr = 1e-4}
         );
+
+        auto loss_fn = frien::MSELoss();
 
         LogInfo("Init: training");
         using Milis = std::chrono::milliseconds;
@@ -192,13 +225,19 @@ auto main(int argc, char** argv) -> int
         auto optimizer_time = Milis(0);
         auto elapesed_time = Milis(0);
         auto left_time = Milis(0);
+        float loss_val = 0;
 
         for (size_t epoch = 0; epoch < num_epoch; epoch++) {
             LogWarn("Epoch #{}", epoch);
             for (const auto& batch : batched_train) {
                 frien::ScopeTimer total_timer([&](Milis milis) {
                     elapesed_time += milis;
-                    LogWarn("Time: {}/{}", elapesed_time, left_time);
+                    LogWarn(
+                        "Time: {}/{}. Loss: {}",
+                        elapesed_time,
+                        left_time,
+                        loss_val
+                    );
                     LogInfo(
                         "Breakdown: FW {}, BW {}, OP {}",
                         forward_time,
@@ -216,13 +255,14 @@ auto main(int argc, char** argv) -> int
                     });
                     prediction = model.forward(batch.images);
                 }
-                auto loss = mseLoss(prediction, batch.images);
+                auto loss = loss_fn.forward(prediction, batch.images);
+                loss_val = loss.item;
                 {
                     LogInfo("Backwarding");
                     frien::ScopeTimer timer([&](Milis milis) {
                         backward_time = milis;
                     });
-                    model.backward(loss.loss);
+                    model.backward(loss.grad);
                 }
                 {
                     LogInfo("Optimizer stepping");

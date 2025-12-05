@@ -5,14 +5,6 @@ NVCC := nvcc
 CONFIG ?= debug
 KERNEL_VERSION ?= v0
 
-ifeq ($(CONFIG), debug)
-    CXXFLAGS := -Isrc/include -std=c++20 -arch=native -MMD -MP -G -g -Xcompiler -fsanitize=address
-else ifeq ($(CONFIG), release)
-    CXXFLAGS := -Isrc/include -std=c++20 -arch=native -MMD -MP -O3
-else
-    $(error Invalid CONFIG: $(CONFIG). Use 'debug' or 'release')
-endif
-
 # --- Build Configuration ---
 OUTPUT := main.out
 OBJ_DIR := build/$(CONFIG)
@@ -26,12 +18,14 @@ CPP_SOURCES := \
     src/module.cpp \
     src/tensor.cpp \
     src/upsample.cpp \
+    src/loss.cpp \
     src/main.cpp
 
 CU_SOURCES := \
     src/kernel/$(KERNEL_VERSION)/convolution.cu \
     src/kernel/$(KERNEL_VERSION)/max_pool.cu \
     src/kernel/$(KERNEL_VERSION)/upsample.cu \
+    src/kernel/$(KERNEL_VERSION)/loss.cu \
     src/kernel/$(KERNEL_VERSION)/fused_adam.cu
 
 # Map source files to object files in the build directory
@@ -46,12 +40,25 @@ DEPS := $(OBJS:.o=.d)
 # Default target
 all: debug
 
+# Define flags after CONFIG is potentially overridden by targets
+define_flags = \
+    $(if $(filter debug,$(CONFIG)),\
+        $(eval CXXFLAGS := -Isrc/include -std=c++20 -arch=native -MMD -MP -Xcompiler "-fopenmp" -lgomp -G -g -Xcompiler -fsanitize=address),\
+        $(if $(filter release,$(CONFIG)),\
+            $(eval CXXFLAGS := -Isrc/include -std=c++20 -arch=native -MMD -MP -Xcompiler "-fopenmp" -lgomp -O2),\
+            $(error Invalid CONFIG: $(CONFIG). Use 'debug' or 'release')))
+
+# Debug target
+debug: CONFIG := debug
+debug: CXXFLAGS := -Isrc/include -std=c++20 -arch=native -MMD -MP -Xcompiler "-fopenmp" -lgomp -G -g -Xcompiler -fsanitize=address
+debug: OBJ_DIR := build/debug
 debug: $(OUTPUT)
 
+# Release target  
 release: CONFIG := release
+release: CXXFLAGS := -Isrc/include -std=c++20 -arch=native -MMD -MP -Xcompiler "-fopenmp" -lgomp -O2
+release: OBJ_DIR := build/release
 release: $(OUTPUT)
-
-# ----------------- Build Rules -----------------
 
 # Main executable depends on all object files
 $(OUTPUT): $(OBJS)
@@ -78,6 +85,6 @@ $(OBJ_DIR)/kernel/$(KERNEL_VERSION)/%.o: src/kernel/$(KERNEL_VERSION)/%.cu
 # Clean target
 clean:
 	@echo "Cleaning build artifacts..."
-	rm -rf $(OBJ_DIR)
+	rm -rf build/
 	rm -f $(OUTPUT)
 	@echo "Clean complete."

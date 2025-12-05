@@ -1,3 +1,5 @@
+#include <omp.h>
+
 #include <array>
 #include <cassert>
 
@@ -18,8 +20,9 @@ namespace frien {
     auto Convolution::reluBackward(Tensor input) -> void
     {
         auto size = this->_intermediate->getSize1D();
+        assert(size == this->_intermediate->grad->getSize1D());
         for (size_t i = 0; i < size; i++) {
-            if (this->_intermediate->storage[i] < 0) {
+            if (this->_intermediate->storage[i] >= 0.F) {
                 this->_intermediate->grad->storage[i] = input->storage[i];
             }
         }
@@ -75,66 +78,113 @@ namespace frien {
         const auto R = this->filter_size.height;
         const auto S = this->filter_size.width;
 
+        const auto for_debug = this->filters;
         uint32_t GEMM_M = N * P * Q;
         uint32_t GEMM_K = K;
         uint32_t GEMM_N = C * R * S;
         constexpr uint32_t tile_size = 32;
 
 #pragma omp parallel for
-        for (uint32_t tile_r = 0; tile_r < GEMM_M; tile_r++) {
+        for (int gemm_m = 0; gemm_m < GEMM_M; ++gemm_m) {
 #pragma omp parallel for
-            for (uint32_t tile_c = 0; tile_c < GEMM_K; tile_c++) {
-                for (uint32_t tile_p = 0; tile_p < GEMM_N;
-                     tile_p += tile_size) {
-                    // Tile row, tile col, tile pos
-                    for (uint32_t gemm_m = tile_r;
-                         gemm_m < GEMM_M && gemm_m < tile_r + tile_size;
-                         ++gemm_m) {
-                        for (uint32_t gemm_k = tile_c;
-                             gemm_k < GEMM_K && gemm_k < (tile_c + tile_size);
-                             ++gemm_k) {
-                            uint32_t n = gemm_m / (P * Q);
-                            uint32_t npq_residual = gemm_m % (P * Q);
+            for (int gemm_n = 0; gemm_n < GEMM_N; ++gemm_n) {
+                int n = gemm_m / (P * Q);
+                int npq_residual = gemm_m % (P * Q);
 
-                            uint32_t p = npq_residual / Q;
-                            uint32_t q = npq_residual % Q;
+                int p = npq_residual / Q;
+                int q = npq_residual % Q;
 
-                            float accum = 0;
+                float accum = 0;
 
-                            for (uint32_t gemm_n = tile_p;
-                                 gemm_n < GEMM_N &&
-                                 gemm_n < (tile_p + tile_size);
-                                 ++gemm_n) {
-                                uint32_t k = gemm_k;
+                for (int gemm_k = 0; gemm_k < GEMM_K; ++gemm_k) {
+                    int k = gemm_n;
 
-                                uint32_t c = gemm_n / (R * S);
-                                uint32_t crs_residual = gemm_n % (R * S);
+                    int c = gemm_k / (R * S);
+                    int crs_residual = gemm_k % (R * S);
 
-                                uint32_t r = crs_residual / S;
-                                uint32_t s = crs_residual % S;
+                    int r = crs_residual / S;
+                    int s = crs_residual % S;
 
-                                uint32_t h = f(p, r, R, 1, this->padding);
-                                uint32_t w = g(q, s, S, 1, this->padding);
+                    uint32_t h = f(p, r, R, 1, this->padding);
+                    uint32_t w = g(q, s, S, 1, this->padding);
 
-                                auto a_idx = std::array<size_t, 4>{n, h, w, c};
-                                auto b_idx = std::array<size_t, 4>{k, r, s, c};
-                                auto a_flat_idx =
-                                    batched_image->getFlatIdx(a_idx);
-                                auto b_flat_idx =
-                                    this->filters->getFlatIdx(b_idx);
-                                float a = batched_image->storage[a_flat_idx];
-                                float b = this->filters->storage[b_flat_idx];
+                    auto a_idx = std::array<size_t, 4>{n, h, w, c};
+                    auto b_idx = std::array<size_t, 4>{k, r, s, c};
+                    auto a_flat_idx = batched_image->getFlatIdx(a_idx);
+                    auto b_flat_idx = this->filters->getFlatIdx(b_idx);
+                    float a = batched_image->storage[a_flat_idx];
+                    float b = this->filters->storage[b_flat_idx];
 
-                                accum += a * b;
-                            }
-
-                            this->_intermediate->storage[gemm_m * K + gemm_k] +=
-                                accum;
-                        }
-                    }
+                    accum += a * b;
                 }
+
+                this->_intermediate->storage[gemm_m * K + gemm_n] += accum;
             }
         }
+
+        // #pragma omp parallel for
+        //         for (uint32_t tile_r = 0; tile_r < GEMM_M; tile_r++) {
+        // #pragma omp parallel for
+        //             for (uint32_t tile_c = 0; tile_c < GEMM_K; tile_c++) {
+        //                 for (uint32_t tile_p = 0; tile_p < GEMM_N;
+        //                      tile_p += tile_size) {
+        //                     // Tile row, tile col, tile pos
+        //                     for (uint32_t gemm_m = tile_r;
+        //                          gemm_m < GEMM_M && gemm_m < tile_r +
+        //                          tile_size;
+        //                          ++gemm_m) {
+        //                         for (uint32_t gemm_k = tile_c;
+        //                              gemm_k < GEMM_K && gemm_k < (tile_c +
+        //                              tile_size);
+        //                              ++gemm_k) {
+        //                             uint32_t n = gemm_m / (P * Q);
+        //                             uint32_t npq_residual = gemm_m % (P * Q);
+
+        //                             uint32_t p = npq_residual / Q;
+        //                             uint32_t q = npq_residual % Q;
+
+        //                             float accum = 0;
+
+        //                             for (uint32_t gemm_n = tile_p;
+        //                                  gemm_n < GEMM_N &&
+        //                                  gemm_n < (tile_p + tile_size);
+        //                                  ++gemm_n) {
+        //                                 uint32_t k = gemm_k;
+
+        //                                 uint32_t c = gemm_n / (R * S);
+        //                                 uint32_t crs_residual = gemm_n % (R *
+        //                                 S);
+
+        //                                 uint32_t r = crs_residual / S;
+        //                                 uint32_t s = crs_residual % S;
+
+        //                                 uint32_t h = f(p, r, R, 1,
+        //                                 this->padding); uint32_t w = g(q, s,
+        //                                 S, 1, this->padding);
+
+        //                                 auto a_idx = std::array<size_t, 4>{n,
+        //                                 h, w, c}; auto b_idx =
+        //                                 std::array<size_t, 4>{k, r, s, c};
+        //                                 auto a_flat_idx =
+        //                                     batched_image->getFlatIdx(a_idx);
+        //                                 auto b_flat_idx =
+        //                                     this->filters->getFlatIdx(b_idx);
+        //                                 float a =
+        //                                 batched_image->storage[a_flat_idx];
+        //                                 float b =
+        //                                 this->filters->storage[b_flat_idx];
+
+        //                                 accum += a * b;
+        //                             }
+
+        //                             this->_intermediate->storage[gemm_m * K +
+        //                             gemm_k] +=
+        //                                 accum;
+        //                         }
+        //                     }
+        //                 }
+        //             }
+        //         }
     }
 
     auto Convolution::matmulBackward(Tensor output) -> void

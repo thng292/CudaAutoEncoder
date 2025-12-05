@@ -1,3 +1,5 @@
+#include <omp.h>
+
 #include <cassert>
 #include <limits>
 #include <vector>

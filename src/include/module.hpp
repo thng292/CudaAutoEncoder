@@ -59,23 +59,23 @@ namespace frien {
 
         auto forward(Tensor input) -> Tensor override
         {
-            assert(
-                equalRage(input->getSize(), this->expected_size_forward) &&
-                (std::cerr << "Forward tensor mismatch. Expect: "
-                           << formatRange(input->getSize()) << " got: "
-                           << formatRange(expected_size_forward) << ".")
-            );
+            if (!equalRage(input->getSize(), this->expected_size_forward)) {
+                std::cerr << "Forward tensor mismatch. Expect: "
+                          << formatRange(expected_size_forward)
+                          << " got: " << formatRange(input->getSize()) << ".\n";
+                assert(false);
+            }
             return input;
         }
 
         auto backward(Tensor input) -> Tensor override
         {
-            assert(
-                equalRage(input->getSize(), this->expected_size_forward) &&
-                (std::cerr << "Backward tensor mismatch. Expect: "
-                           << formatRange(input->getSize()) << " got: "
-                           << formatRange(expected_size_forward) << ".")
-            );
+            if (!equalRage(input->getSize(), this->expected_size_forward)) {
+                std::cerr << "Backward tensor mismatch. Expect: "
+                          << formatRange(expected_size_forward)
+                          << " got: " << formatRange(input->getSize()) << ".\n";
+                assert(false);
+            }
             return input;
         }
 

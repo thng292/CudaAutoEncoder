@@ -15,7 +15,8 @@ namespace frien {
     template <class Range>
     auto formatRange(const Range& range) -> std::string
     {
-        auto res = std::stringstream("{");
+        auto res = std::stringstream();
+        res << "{ ";
         for (const auto& it : range) {
             res << it << " ";
         }

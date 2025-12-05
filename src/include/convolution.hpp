@@ -28,7 +28,15 @@ namespace frien {
             Vec2 filter_size,
             size_t padding = 1,
             bool activation = true
-        );
+        )
+            : num_filter(num_filter),
+              filter_size(filter_size),
+              padding(padding),
+              activation(activation)
+        {
+            this->bias = make_tensor({num_filter}, false);
+            this->bias->enable_grad = true;
+        }
 
         auto forward(Tensor input) -> Tensor override;
         auto backward(Tensor input) -> Tensor override;
