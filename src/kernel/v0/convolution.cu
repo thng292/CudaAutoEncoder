@@ -106,110 +106,66 @@ namespace frien {
         uint32_t GEMM_N = K;
         uint32_t GEMM_K = C * R * S;
         constexpr uint32_t tile_size = 32;
-        const auto mat_A = batched_image->getStorage();
-        const auto mat_B = this->filters->getStorage();
-        const auto mat_C = this->_intermediate->getStorage();
+        const auto final_output = this->_intermediate->getStorage();
+
+        const auto inner = [&](int tile_r, int tile_c, int tile_p) {
+            for (int gemm_m_ = 0; gemm_m_ < tile_size; ++gemm_m_) {
+                int gemm_m = gemm_m_ + tile_r;
+                if (gemm_m == GEMM_M) {
+                    break;
+                }
+                for (int gemm_n_ = 0; gemm_n_ < tile_size; ++gemm_n_) {
+                    int gemm_n = gemm_n_ + tile_c;
+                    if (gemm_n == GEMM_N) {
+                        break;
+                    }
+                    int n = gemm_m / (P * Q);
+                    int npq_residual = gemm_m % (P * Q);
+
+                    int p = npq_residual / Q;
+                    int q = npq_residual % Q;
+
+                    float accum = 0;
+
+                    for (int gemm_k_ = 0; gemm_k_ < tile_size; ++gemm_k_) {
+                        int gemm_k = gemm_k_ + tile_p;
+                        if (gemm_k == GEMM_K) {
+                            break;
+                        }
+                        int k = gemm_n;
+
+                        int c = gemm_k / (R * S);
+                        int crs_residual = gemm_k % (R * S);
+
+                        int r = crs_residual / S;
+                        int s = crs_residual % S;
+
+                        int h = f(p, r, R, 1, this->padding);
+                        int w = g(q, s, S, 1, this->padding);
+
+                        auto a_idx = std::array{n, h, w, c};
+                        auto b_idx = std::array{k, r, s, c};
+
+                        float a = getPixels(batched_image, a_idx);
+                        float b = getPixels(this->filters, b_idx);
+
+                        accum += a * b;
+                    }
+
+                    assert(gemm_m * K + gemm_n < final_output.size());
+                    final_output[gemm_m * K + gemm_n] += accum;
+                }
+            }
+        };
 
 #pragma omp parallel for collapse(2)
-        for (int gemm_m = 0; gemm_m < GEMM_M; ++gemm_m) {
-            for (int gemm_n = 0; gemm_n < GEMM_N; ++gemm_n) {
-                int n = gemm_m / (P * Q);
-                int npq_residual = gemm_m % (P * Q);
-
-                int p = npq_residual / Q;
-                int q = npq_residual % Q;
-
-                float accum = 0;
-
-                for (int gemm_k = 0; gemm_k < GEMM_K; ++gemm_k) {
-                    int k = gemm_n;
-
-                    int c = gemm_k / (R * S);
-                    int crs_residual = gemm_k % (R * S);
-
-                    int r = crs_residual / S;
-                    int s = crs_residual % S;
-
-                    int h = f(p, r, R, 1, this->padding);
-                    int w = g(q, s, S, 1, this->padding);
-
-                    auto a_idx = std::array{n, h, w, c};
-                    auto b_idx = std::array{k, r, s, c};
-
-                    float a = getPixels(batched_image, a_idx);
-                    float b = getPixels(this->filters, b_idx);
-
-                    accum += a * b;
+        for (int tile_r = 0; tile_r < GEMM_M; tile_r += tile_size) {
+            for (int tile_c = 0; tile_c < GEMM_N; tile_c += tile_size) {
+                for (int tile_p = 0; tile_p < GEMM_K; tile_p += tile_size) {
+                    inner(tile_r, tile_c, tile_p);
                 }
-
-                assert(gemm_m * K + gemm_n < mat_C.size());
-                mat_C[gemm_m * K + gemm_n] += accum;
             }
         }
-
-        // #pragma omp parallel for
-        //         for (uint32_t tile_r = 0; tile_r < GEMM_M; tile_r++) {
-        // #pragma omp parallel for
-        //             for (uint32_t tile_c = 0; tile_c < GEMM_K; tile_c++) {
-        //                 for (uint32_t tile_p = 0; tile_p < GEMM_N;
-        //                      tile_p += tile_size) {
-        //                     // Tile row, tile col, tile pos
-        //                     for (uint32_t gemm_m = tile_r;
-        //                          gemm_m < GEMM_M && gemm_m < tile_r +
-        //                          tile_size;
-        //                          ++gemm_m) {
-        //                         for (uint32_t gemm_k = tile_c;
-        //                              gemm_k < GEMM_K && gemm_k < (tile_c +
-        //                              tile_size);
-        //                              ++gemm_k) {
-        //                             uint32_t n = gemm_m / (P * Q);
-        //                             uint32_t npq_residual = gemm_m % (P * Q);
-
-        //                             uint32_t p = npq_residual / Q;
-        //                             uint32_t q = npq_residual % Q;
-
-        //                             float accum = 0;
-
-        //                             for (uint32_t gemm_n = tile_p;
-        //                                  gemm_n < GEMM_N &&
-        //                                  gemm_n < (tile_p + tile_size);
-        //                                  ++gemm_n) {
-        //                                 uint32_t k = gemm_k;
-
-        //                                 uint32_t c = gemm_n / (R * S);
-        //                                 uint32_t crs_residual = gemm_n % (R *
-        //                                 S);
-
-        //                                 uint32_t r = crs_residual / S;
-        //                                 uint32_t s = crs_residual % S;
-
-        //                                 uint32_t h = f(p, r, R, 1,
-        //                                 this->padding); uint32_t w = g(q, s,
-        //                                 S, 1, this->padding);
-
-        //                                 auto a_idx = std::array<size_t, 4>{n,
-        //                                 h, w, c}; auto b_idx =
-        //                                 std::array<size_t, 4>{k, r, s, c};
-        //                                 auto a_flat_idx =
-        //                                     batched_image->getFlatIdx(a_idx);
-        //                                 auto b_flat_idx =
-        //                                     this->filters->getFlatIdx(b_idx);
-        //                                 float a =
-        //                                 batched_image->storage[a_flat_idx];
-        //                                 float b =
-        //                                 this->filters->storage[b_flat_idx];
-
-        //                                 accum += a * b;
-        //                             }
-
-        //                             this->_intermediate->storage[gemm_m * K +
-        //                             gemm_k] +=
-        //                                 accum;
-        //                         }
-        //                     }
-        //                 }
-        //             }
-        //         }
     }
 
     auto Convolution::matmulBackward() -> void

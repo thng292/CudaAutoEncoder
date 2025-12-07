@@ -46,11 +46,15 @@ namespace frien {
 
         auto output_shape = std::array{N, H_out, W_out, C};
 
-        if (this->_cached_output &&
-            equalRange(output_shape, this->_cached_output->getSize())) {
-            // Reuse existing tensor
-        } else {
-            this->_cached_output = make_tensor(output_shape, true);
+        if (not this->_cached_output) {
+            // Skip random filling, man I should have another interface for this
+            // case
+            this->_cached_output = make_tensor(output_shape, false);
+            if (this->_cached_output->enable_grad == false) {
+                this->_cached_output->enable_grad = true;
+                this->_cached_output->grad =
+                    make_tensor(this->_cached_output->getSize());
+            }
         }
 
         this->maxPoolForward(input, this->_cached_output);
