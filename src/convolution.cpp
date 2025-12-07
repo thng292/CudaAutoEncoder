@@ -10,6 +10,9 @@ namespace frien {
         if (this->bias) {
             this->bias->zeroGrad();
         }
+        if (this->_cached_output) {
+            this->_cached_output->zeroGrad();
+        }
     }
 
     auto Convolution::save(std::ofstream& file) const -> size_t
@@ -107,7 +110,7 @@ namespace frien {
     {
         this->reluBackward();
         this->biasBackward();
-        this->matmulBackward();
+        this->implicitGEMMConvolutionBackward();
     }
 
 }  // namespace frien

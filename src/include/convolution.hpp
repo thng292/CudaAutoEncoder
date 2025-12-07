@@ -58,7 +58,9 @@ namespace frien {
 
         auto addImplicitGEMMConvolution(Tensor batched_images, Tensor output)
             -> void;
-        auto matmulBackward() -> void;
+        auto implicitGEMMConvolutionBackward() -> void;
+        auto filterBackward() -> void;
+        auto inputBackward() -> void;
         auto setBias(Tensor input) -> void;
         auto biasBackward() -> void;
 

@@ -8,7 +8,7 @@ namespace frien {
 
     UpSample2D::UpSample2D(Vec2 size) : size(size) {}
 
-    auto UpSample2D::zeroGrad() -> void {}
+    auto UpSample2D::zeroGrad() -> void { this->_cached_output->zeroGrad(); }
 
     auto UpSample2D::getPrarams() const -> std::vector<Tensor> { return {}; }
 
