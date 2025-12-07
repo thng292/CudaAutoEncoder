@@ -10,6 +10,7 @@ namespace frien {
     auto AdamOptimizer::fusedMUpdate(Tensor m, Tensor grad) -> void
     {
         const auto beta_1 = this->hyper_params.beta_1;
+
 #pragma omp parallel for
         for (size_t i = 0; i < m->getSize1D(); i++) {
             auto elem = m->storage[i];
@@ -21,6 +22,7 @@ namespace frien {
     auto AdamOptimizer::fusedVUpdate(Tensor v, Tensor grad) -> void
     {
         const auto beta_2 = this->hyper_params.beta_2;
+
 #pragma omp parallel for
         for (size_t i = 0; i < v->getSize1D(); i++) {
             auto elem = v->storage[i];

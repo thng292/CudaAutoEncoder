@@ -38,57 +38,57 @@ class AutoEncoder : public frien::ModuleList {
     AutoEncoder()
         : frien::ModuleList(
               {std::make_shared<frien::ModuleList>(frien::ModuleList::Container{
-                   std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>({32, 32, 32, 3})
-                   ),
+                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
+                   //        frien::AssertInputSizeModule<4>({32, 32, 32, 3})
+                   //    ),
                    std::make_shared<frien::Convolution>(
                        256, frien::Vec2{3, 3}, 1
                    ),
-                   std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>({32, 32, 32, 256})
-                   ),
+                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
+                   //        frien::AssertInputSizeModule<4>({32, 32, 32, 256})
+                   //    ),
                    std::make_shared<frien::MaxPool2D>(frien::Vec2{2, 2}, 2),
-                   std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>({32, 16, 16, 256})
-                   ),
+                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
+                   //        frien::AssertInputSizeModule<4>({32, 16, 16, 256})
+                   //    ),
                    std::make_shared<frien::Convolution>(
                        128, frien::Vec2{3, 3}, 1
                    ),
-                   std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>({32, 16, 16, 128})
-                   ),
+                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
+                   //        frien::AssertInputSizeModule<4>({32, 16, 16, 128})
+                   //    ),
                    std::make_shared<frien::MaxPool2D>(frien::Vec2{2, 2}, 2),
-                   std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>({32, 8, 8, 128})
-                   ),
+                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
+                   //        frien::AssertInputSizeModule<4>({32, 8, 8, 128})
+                   //    ),
                }),
                std::make_shared<frien::ModuleList>(frien::ModuleList::Container{
                    std::make_shared<frien::Convolution>(
                        128, frien::Vec2{3, 3}, 1
                    ),
-                   std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>({32, 8, 8, 128})
-                   ),
+                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
+                   //        frien::AssertInputSizeModule<4>({32, 8, 8, 128})
+                   //    ),
                    std::make_shared<frien::UpSample2D>(frien::Vec2{2, 2}),
-                   std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>({32, 16, 16, 128})
-                   ),
+                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
+                   //        frien::AssertInputSizeModule<4>({32, 16, 16, 128})
+                   //    ),
                    std::make_shared<frien::Convolution>(
                        256, frien::Vec2{3, 3}, 1
                    ),
-                   std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>({32, 16, 16, 256})
-                   ),
+                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
+                   //        frien::AssertInputSizeModule<4>({32, 16, 16, 256})
+                   //    ),
                    std::make_shared<frien::UpSample2D>(frien::Vec2{2, 2}),
-                   std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>({32, 32, 32, 256})
-                   ),
+                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
+                   //        frien::AssertInputSizeModule<4>({32, 32, 32, 256})
+                   //    ),
                    std::make_shared<frien::Convolution>(
                        3, frien::Vec2{3, 3}, 1
                    ),
-                   std::make_shared<frien::AssertInputSizeModule<4>>(
-                       frien::AssertInputSizeModule<4>({32, 32, 32, 3})
-                   ),
+                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
+                   //        frien::AssertInputSizeModule<4>({32, 32, 32, 3})
+                   //    ),
                })}
           )
     {
@@ -139,7 +139,7 @@ auto main(int argc, char** argv) -> int
         const auto args = arg_parser.parse(argc, argv);
 
         Logger::SetLogLevel(
-            std::vector{
+            std::array{
                 LogLevel::DEBUG,
                 LogLevel::INFO,
                 LogLevel::WARNING,
@@ -175,7 +175,8 @@ auto main(int argc, char** argv) -> int
                 //
                 size_t current_batch_size = std::ranges::distance(batch);
                 // Shape: B, 32, 32, 3 (NHWC)
-                std::vector<size_t> shape = {current_batch_size, 32, 32, 3};
+                auto shape =
+                    std::array<size_t, 4>{current_batch_size, 32, 32, 3};
                 Tensor images = frien::make_tensor(shape, false);
 
                 float* data = images->getStorage().data();
@@ -217,25 +218,30 @@ auto main(int argc, char** argv) -> int
         auto loss_fn = frien::MSELoss();
 
         LogInfo("Init: training");
-        using Milis = std::chrono::milliseconds;
         size_t num_batches = (dataset.train.size() - 1) / batch_size + 1;
         size_t current_batches = 0;
-        auto forward_time = Milis(0);
-        auto backward_time = Milis(0);
-        auto optimizer_time = Milis(0);
-        auto elapesed_time = Milis(0);
-        auto left_time = Milis(0);
+        using Millis = std::chrono::milliseconds;
+        auto forward_time = Millis(0);
+        auto backward_time = Millis(0);
+        auto optimizer_time = Millis(0);
+        auto elapesed_time = Millis(0);
+        auto left_time = Millis(0);
         float loss_val = 0;
 
         for (size_t epoch = 0; epoch < num_epoch; epoch++) {
+            current_batches = 0;
             LogWarn("Epoch #{}", epoch);
             for (const auto& batch : batched_train) {
-                frien::ScopeTimer total_timer([&](Milis milis) {
+                frien::ScopeTimer total_timer([&](Millis milis) {
                     elapesed_time += milis;
+                    left_time = Millis(
+                        (elapesed_time.count() / current_batches + 1) *
+                        (num_batches - current_batches - 1)
+                    );
                     LogWarn(
                         "Time: {}/{}. Loss: {}",
-                        elapesed_time,
-                        left_time,
+                        std::chrono::hh_mm_ss(elapesed_time),
+                        std::chrono::hh_mm_ss(left_time),
                         loss_val
                     );
                     LogInfo(
@@ -250,23 +256,22 @@ auto main(int argc, char** argv) -> int
                 model.zeroGrad();
                 {
                     LogInfo("Forwarding");
-                    frien::ScopeTimer timer([&](Milis milis) {
+                    frien::ScopeTimer timer([&](Millis milis) {
                         forward_time = milis;
                     });
                     prediction = model.forward(batch.images);
                 }
-                auto loss = loss_fn.forward(prediction, batch.images);
-                loss_val = loss.item;
+                loss_val = loss_fn.forward(prediction, batch.images);
                 {
                     LogInfo("Backwarding");
-                    frien::ScopeTimer timer([&](Milis milis) {
+                    frien::ScopeTimer timer([&](Millis milis) {
                         backward_time = milis;
                     });
-                    model.backward(loss.grad);
+                    model.backward();
                 }
                 {
                     LogInfo("Optimizer stepping");
-                    frien::ScopeTimer timer([&](Milis milis) {
+                    frien::ScopeTimer timer([&](Millis milis) {
                         optimizer_time = milis;
                     });
                     optimizer.step();

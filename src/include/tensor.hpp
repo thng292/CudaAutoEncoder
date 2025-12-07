@@ -25,8 +25,11 @@ namespace frien {
         {
             assert(idxs.size() == this->ndim);
             size_t res = 0;
-            for (size_t i = 0; i < this->ndim; i++) {
-                res += idxs[i] * this->sizes[i];
+            size_t stride = 1;
+            for (int i = (int)this->ndim - 1; i >= 0; i--) {
+                assert(idxs[i] < this->sizes[i]);
+                res += idxs[i] * stride;
+                stride *= this->sizes[i];
             }
             return res;
         }

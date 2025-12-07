@@ -7,6 +7,20 @@
 #include <ranges>
 #include <sstream>
 
+#include "logging.hpp"
+
+#define ASSERT_RANGE(r_a_, r_b_)                                             \
+    do {                                                                     \
+        const auto& r_a = r_a_;                                              \
+        const auto& r_b = r_b_;                                              \
+        if (!frien::equalRange(r_a, r_b)) {                                  \
+            LogCritical(                                                     \
+                "{} != {}", frien::formatRange(r_a), frien::formatRange(r_b) \
+            );                                                               \
+            assert(false);                                                   \
+        }                                                                    \
+    } while (0)
+
 namespace frien {
     template <typename R, typename V>
     concept RangeOf =
@@ -25,7 +39,7 @@ namespace frien {
     }
 
     template <class R1, class R2>
-    auto equalRage(const R1& r_a, const R2& r_b) -> bool
+    auto equalRange(const R1& r_a, const R2& r_b) -> bool
     {
         size_t r_a_size = r_a.size();
         if (r_a.size() != r_b.size()) {

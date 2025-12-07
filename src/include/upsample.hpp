@@ -14,7 +14,7 @@ namespace frien {
         UpSample2D(Vec2 size);
 
         auto forward(Tensor input) -> Tensor override;
-        auto backward(Tensor input) -> Tensor override;
+        auto backward() -> void override;
         auto zeroGrad() -> void override;
 
         auto getPrarams() const -> std::vector<Tensor> override;
@@ -25,7 +25,6 @@ namespace frien {
        private:
         Tensor _cached_input = nullptr;
         Tensor _cached_output = nullptr;
-        Tensor _grad_input = nullptr;
 
         auto upsampleForward(Tensor input, Tensor output) -> void;
         auto upsampleBackward(Tensor grad_output, Tensor grad_input) -> void;

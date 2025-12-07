@@ -11,12 +11,12 @@ namespace frien {
         return input;
     }
 
-    auto ModuleList::backward(Tensor input) -> Tensor
+    auto ModuleList::backward() -> void
     {
-        for (const auto& layer : this->module_list) {
-            input = layer->backward(input);
+        for (const auto& layer :
+             std::ranges::views::reverse(this->module_list)) {
+            layer->backward();
         }
-        return input;
     }
 
     auto ModuleList::zeroGrad() -> void

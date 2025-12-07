@@ -44,14 +44,13 @@ namespace frien {
         size_t H_out = (H - this->size.y) / this->stride + 1;
         size_t W_out = (W - this->size.x) / this->stride + 1;
 
-        std::vector<size_t> output_shape = {N, H_out, W_out, C};
+        auto output_shape = std::array{N, H_out, W_out, C};
 
         if (this->_cached_output &&
-            equalRage(output_shape, this->_cached_output->getSize())) {
+            equalRange(output_shape, this->_cached_output->getSize())) {
             // Reuse existing tensor
         } else {
-            this->_cached_output =
-                make_tensor(output_shape, input->enable_grad);
+            this->_cached_output = make_tensor(output_shape, true);
         }
 
         this->maxPoolForward(input, this->_cached_output);
@@ -59,27 +58,16 @@ namespace frien {
         return this->_cached_output;
     }
 
-    auto MaxPool2D::backward(Tensor input) -> Tensor
+    auto MaxPool2D::backward() -> void
     {
-        Tensor grad_output = input;
-
-        if (!this->_cached_input) {
-            return nullptr;
+        Tensor grad_output = this->_cached_output->grad;
+        if (not this->_cached_input->enable_grad) {
+            return;
         }
 
-        auto input_sizes = this->_cached_input->getSize();
+        assert(this->_cached_input->grad);
 
-        if (this->_grad_input &&
-            equalRage(input_sizes, this->_grad_input->getSize())) {
-            this->_grad_input->zero();
-        } else {
-            this->_grad_input = make_tensor(input_sizes, false);
-            this->_grad_input->zero();
-        }
-
-        this->maxPoolBackward(grad_output, this->_grad_input);
-
-        return this->_grad_input;
+        this->maxPoolBackward(grad_output, this->_cached_input->grad);
     }
 
 }  // namespace frien

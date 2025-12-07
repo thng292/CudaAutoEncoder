@@ -2,14 +2,9 @@
 #include "tensor.hpp"
 
 namespace frien {
-    struct LossResult {
-        float item;   // The scalar loss value (for logging)
-        Tensor grad;  // The gradient dL/dPred (for backward pass)
-    };
-
     class MSELoss {
        public:
-        auto forward(Tensor pred, Tensor target) -> LossResult;
+        auto forward(Tensor pred, Tensor target) -> float;
 
        private:
         Tensor _grad_buffer = nullptr;

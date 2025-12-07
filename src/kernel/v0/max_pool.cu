@@ -83,6 +83,7 @@ namespace frien {
         // Parallelize over N and C to avoid race conditions on grad_input
         // accumulation (Different (n, c) slices touch disjoint memory in
         // grad_input)
+
 #pragma omp parallel for collapse(2)
         for (size_t n = 0; n < N; ++n) {
             for (size_t c = 0; c < C; ++c) {

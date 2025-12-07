@@ -1,15 +1,43 @@
 .PHONY: all clean debug release
 
-# Compiler and flags
-NVCC := nvcc
-CONFIG ?= debug
-KERNEL_VERSION ?= v0
+# --- 1. Argument Parsing (Config & Version) ---
 
-# --- Build Configuration ---
+# A. Detect Configuration (debug vs release)
+ifneq ($(filter release,$(MAKECMDGOALS)),)
+    CONFIG := release
+else
+    CONFIG := debug
+endif
+
+# B. Detect Kernel Version (v1, v2, etc.)
+# We explicitly list the known "real" targets. Anything else is treated as a version.
+KNOWN_TARGETS := debug release clean all $(OUTPUT)
+# Filter out known targets from the command line args
+VERSION_ARG := $(filter-out $(KNOWN_TARGETS),$(MAKECMDGOALS))
+
+# If we found an extra argument, use it as the version.
+ifneq ($(VERSION_ARG),)
+    # Take the first unknown argument as the version
+    KERNEL_VERSION := $(firstword $(VERSION_ARG))
+else
+    # Default version if none provided
+    KERNEL_VERSION := v0
+endif
+
+# --- 2. Build Paths & Flags ---
+NVCC := nvcc
 OUTPUT := main.out
 OBJ_DIR := build/$(CONFIG)
 
-# Source files (HPP_SOURCES removed as they are tracked via dependencies)
+CXXFLAGS := -Isrc/include -std=c++20 -arch=native -MMD -MP -Xcompiler "-fopenmp" -lgomp
+
+ifeq ($(CONFIG),debug)
+    CXXFLAGS += -G -g -Xcompiler "-fsanitize=address" -DNRELEASE
+else
+    CXXFLAGS += -O2 -DRELEASE
+endif
+
+# --- 3. Sources & Objects ---
 CPP_SOURCES := \
     src/adam.cpp \
     src/convolution.cpp \
@@ -28,61 +56,45 @@ CU_SOURCES := \
     src/kernel/$(KERNEL_VERSION)/loss.cu \
     src/kernel/$(KERNEL_VERSION)/fused_adam.cu
 
-# Map source files to object files in the build directory
 CPP_OBJS := $(patsubst src/%.cpp, $(OBJ_DIR)/%.o, $(CPP_SOURCES))
-# Handle the special path for CUDA kernels
 CU_OBJS := $(patsubst src/kernel/$(KERNEL_VERSION)/%.cu, $(OBJ_DIR)/kernel/$(KERNEL_VERSION)/%.o, $(CU_SOURCES))
 OBJS := $(CPP_OBJS) $(CU_OBJS)
-
-# Dependency files (created by -MMD -MP)
 DEPS := $(OBJS:.o=.d)
 
-# Default target
+# --- 4. Targets ---
+
 all: debug
 
-# Define flags after CONFIG is potentially overridden by targets
-define_flags = \
-    $(if $(filter debug,$(CONFIG)),\
-        $(eval CXXFLAGS := -Isrc/include -std=c++20 -arch=native -MMD -MP -Xcompiler "-fopenmp" -lgomp -G -g -Xcompiler -fsanitize=address),\
-        $(if $(filter release,$(CONFIG)),\
-            $(eval CXXFLAGS := -Isrc/include -std=c++20 -arch=native -MMD -MP -Xcompiler "-fopenmp" -lgomp -O2),\
-            $(error Invalid CONFIG: $(CONFIG). Use 'debug' or 'release')))
-
-# Debug target
-debug: CONFIG := debug
-debug: CXXFLAGS := -Isrc/include -std=c++20 -arch=native -MMD -MP -Xcompiler "-fopenmp" -lgomp -G -g -Xcompiler -fsanitize=address
-debug: OBJ_DIR := build/debug
+# Phony targets that trigger the build
 debug: $(OUTPUT)
-
-# Release target  
-release: CONFIG := release
-release: CXXFLAGS := -Isrc/include -std=c++20 -arch=native -MMD -MP -Xcompiler "-fopenmp" -lgomp -O2
-release: OBJ_DIR := build/release
 release: $(OUTPUT)
 
-# Main executable depends on all object files
+# === THE TRICK ===
+# We turn the version argument (e.g., "v1") into a dummy target.
+# If we don't do this, Make will stop with: "No rule to make target 'v1'".
+# This rule effectively says: "If the user asks for 'v1', do nothing."
+ifneq ($(VERSION_ARG),)
+$(VERSION_ARG):
+	@:
+endif
+# =================
+
 $(OUTPUT): $(OBJS)
-	@echo "Linking $(OUTPUT)..."
+	@echo "Linking $(CONFIG) build (Kernel: $(KERNEL_VERSION)) to $(OUTPUT)..."
 	$(NVCC) $(CXXFLAGS) -o $@ $^
 
-# Rule for compiling C++ source files into object files
-# $@ is the target (.o file), $< is the first prerequisite (.cpp file)
 $(OBJ_DIR)/%.o: src/%.cpp
-	@echo "Compiling C++ $<"
+	@echo "Compiling C++ $< [$(CONFIG)]"
 	@mkdir -p $(dir $@)
 	$(NVCC) $(CXXFLAGS) -c $< -o $@
 
-# Rule for compiling CUDA source files into object files
 $(OBJ_DIR)/kernel/$(KERNEL_VERSION)/%.o: src/kernel/$(KERNEL_VERSION)/%.cu
-	@echo "Compiling CUDA $<"
+	@echo "Compiling CUDA $< [$(CONFIG) | $(KERNEL_VERSION)]"
 	@mkdir -p $(dir $@)
 	$(NVCC) $(CXXFLAGS) -c $< -o $@
 
-# Include dependency files created by -MMD.
-# If a header file changes, the corresponding .o file will be rebuilt automatically.
 -include $(DEPS)
 
-# Clean target
 clean:
 	@echo "Cleaning build artifacts..."
 	rm -rf build/

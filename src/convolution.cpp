@@ -74,7 +74,7 @@ namespace frien {
         output_size[3] = this->num_filter;
 
         if (this->_intermediate &&
-            equalRage(output_size, this->_intermediate->getSize())) {
+            equalRange(output_size, this->_intermediate->getSize())) {
             // DO NOTHING, set Bias will take care of this
             // this->_intermediate->zero();
         } else {
@@ -93,17 +93,21 @@ namespace frien {
 
         if (not this->_cached_output) {
             this->_cached_output = make_tensor(this->_intermediate->getSize());
+            if (this->_cached_output->enable_grad == false) {
+                this->_cached_output->enable_grad = true;
+                this->_cached_output->grad =
+                    make_tensor(this->_cached_output->getSize());
+            }
         }
         this->relu(this->_intermediate, this->_cached_output);
         return this->_cached_output;
     }
 
-    auto Convolution::backward(Tensor input) -> Tensor
+    auto Convolution::backward() -> void
     {
-        this->reluBackward(input);
-        this->biasBackward(input);
-        this->matmulBackward(input);
-        return input;
+        this->reluBackward();
+        this->biasBackward();
+        this->matmulBackward();
     }
 
 }  // namespace frien

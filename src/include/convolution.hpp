@@ -36,10 +36,11 @@ namespace frien {
         {
             this->bias = make_tensor({num_filter}, false);
             this->bias->enable_grad = true;
+            this->bias->grad = make_tensor(this->bias->getSize());
         }
 
         auto forward(Tensor input) -> Tensor override;
-        auto backward(Tensor input) -> Tensor override;
+        auto backward() -> void override;
         auto zeroGrad() -> void override;
 
         auto getPrarams() const -> std::vector<Tensor> override
@@ -57,12 +58,12 @@ namespace frien {
 
         auto addImplicitGEMMConvolution(Tensor batched_images, Tensor output)
             -> void;
+        auto matmulBackward() -> void;
         auto setBias(Tensor input) -> void;
-        auto matmulBackward(Tensor input) -> void;
-        auto biasBackward(Tensor input) -> void;
+        auto biasBackward() -> void;
 
         auto relu(Tensor input, Tensor output) -> void;
-        auto reluBackward(Tensor input) -> void;
+        auto reluBackward() -> void;
     };
 
 };  // namespace frien

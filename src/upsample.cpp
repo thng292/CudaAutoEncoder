@@ -31,10 +31,10 @@ namespace frien {
         size_t H_out = H_in * this->size.y;
         size_t W_out = W_in * this->size.x;
 
-        std::vector<size_t> output_shape = {N, H_out, W_out, C};
+        auto output_shape = std::array{N, H_out, W_out, C};
 
         if (this->_cached_output &&
-            equalRage(output_shape, this->_cached_output->getSize())) {
+            equalRange(output_shape, this->_cached_output->getSize())) {
         } else {
             this->_cached_output =
                 make_tensor(output_shape, input->enable_grad);
@@ -45,32 +45,15 @@ namespace frien {
         return this->_cached_output;
     }
 
-    auto UpSample2D::backward(Tensor input) -> Tensor
+    auto UpSample2D::backward() -> void
     {
-        Tensor grad_output = input;
-
-        auto out_size = grad_output->getSize();
-        size_t N = out_size[0];
-        size_t H_out = out_size[1];
-        size_t W_out = out_size[2];
-        size_t C = out_size[3];
-
-        size_t H_in = H_out / this->size.y;
-        size_t W_in = W_out / this->size.x;
-
-        std::vector<size_t> in_shape = {N, H_in, W_in, C};
-
-        if (this->_grad_input &&
-            equalRage(in_shape, this->_grad_input->getSize())) {
-            this->_grad_input->zero();
-        } else {
-            this->_grad_input = make_tensor(in_shape, false);
-            this->_grad_input->zero();
+        if (not this->_cached_input->enable_grad) {
+            return;
         }
 
-        this->upsampleBackward(grad_output, this->_grad_input);
-
-        return this->_grad_input;
+        this->upsampleBackward(
+            this->_cached_output->grad, this->_cached_input->grad
+        );
     }
 
 }  // namespace frien
