@@ -1,6 +1,16 @@
 # Parallel computing final project
 
-## How to buld (with the new Makefile)
+## Quick Start (Kaggle)
+
+To set up the environment (C++20, NVCC 12.6) on Kaggle, run the setup script:
+
+```sh
+chmod +x scripts/setup_kaggle.sh
+./scripts/setup_kaggle.sh
+source ~/.bashrc
+```
+
+## How to build (with the new Makefile)
 - Debug: `make debug -B -j`
 - Release `make release -B -j`
 - Version `make debug -B -j v0`
