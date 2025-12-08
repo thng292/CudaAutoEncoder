@@ -1,14 +1,17 @@
+#include <omp.h>
+
 #include <cmath>
 #include <cstddef>
 
 #include "adam.hpp"
-#include "matrix_ops.hpp"
 #include "tensor.hpp"
 
 namespace frien {
     auto AdamOptimizer::fusedMUpdate(Tensor m, Tensor grad) -> void
     {
         const auto beta_1 = this->hyper_params.beta_1;
+
+#pragma omp parallel for
         for (size_t i = 0; i < m->getSize1D(); i++) {
             auto elem = m->storage[i];
             auto grad_i = grad->storage[i];
@@ -19,6 +22,8 @@ namespace frien {
     auto AdamOptimizer::fusedVUpdate(Tensor v, Tensor grad) -> void
     {
         const auto beta_2 = this->hyper_params.beta_2;
+
+#pragma omp parallel for
         for (size_t i = 0; i < v->getSize1D(); i++) {
             auto elem = v->storage[i];
             auto grad_i = grad->storage[i];
@@ -36,6 +41,7 @@ namespace frien {
         const auto m_hat_under = (1.F - std::pow(beta_1, this->time));
         const auto v_hat_under = (1.F - std::pow(beta_2, this->time));
 
+#pragma omp parallel for
         for (size_t i = 0; i < param_dict.parmeter->getSize1D(); i++) {
             const auto elem = param_dict.parmeter->storage[i];
             const auto elem_m = param_dict.m->storage[i];

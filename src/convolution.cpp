@@ -1,17 +1,6 @@
 #include "convolution.hpp"
 
 namespace frien {
-    Convolution::Convolution(
-        size_t num_filter, Vec2 filter_size, size_t stride, bool activation
-    )
-        : num_filter(num_filter),
-          filter_size(filter_size),
-          padding(padding),
-          activation(activation)
-    {
-        this->bias = make_tensor({num_filter}, false);
-        this->bias->enable_grad = true;
-    }
 
     auto Convolution::zeroGrad() -> void
     {
@@ -20,6 +9,9 @@ namespace frien {
         }
         if (this->bias) {
             this->bias->zeroGrad();
+        }
+        if (this->_cached_output) {
+            this->_cached_output->zeroGrad();
         }
     }
 
@@ -78,13 +70,14 @@ namespace frien {
         }
 
         std::ranges::copy(input_size.subspan(0, 3), output_size.begin());
-        output_size[1] =
-            output_size[1] - this->filter_size.height / 2 + this->padding * 2;
+        output_size[1] = input_size[1] - this->filter_size.height / 2 * 2 +
+                         this->padding * 2;
         output_size[2] =
-            output_size[2] - this->filter_size.width / 2 + this->padding * 2;
+            input_size[2] - this->filter_size.width / 2 * 2 + this->padding * 2;
         output_size[3] = this->num_filter;
 
-        if (equalRage(output_size, this->_intermediate->getSize())) {
+        if (this->_intermediate &&
+            equalRange(output_size, this->_intermediate->getSize())) {
             // DO NOTHING, set Bias will take care of this
             // this->_intermediate->zero();
         } else {
@@ -101,16 +94,23 @@ namespace frien {
             input, this->_intermediate
         );  // Write to _intermediate
 
+        if (not this->_cached_output) {
+            this->_cached_output = make_tensor(this->_intermediate->getSize());
+            if (this->_cached_output->enable_grad == false) {
+                this->_cached_output->enable_grad = true;
+                this->_cached_output->grad =
+                    make_tensor(this->_cached_output->getSize());
+            }
+        }
         this->relu(this->_intermediate, this->_cached_output);
         return this->_cached_output;
     }
 
-    auto Convolution::backward(Tensor input) -> Tensor
+    auto Convolution::backward() -> void
     {
-        this->reluBackward(input);
-        this->biasBackward(input);
-        this->matmulBackward(input);
-        return input;
+        this->reluBackward();
+        this->biasBackward();
+        this->implicitGEMMConvolutionBackward();
     }
 
 }  // namespace frien

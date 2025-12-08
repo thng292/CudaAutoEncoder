@@ -1,10 +1,7 @@
 #include "module.hpp"
 
 namespace frien {
-    ModuleList::ModuleList(Container module_list)
-        : module_list(std::move(module_list))
-    {
-    }
+    ModuleList::ModuleList(Container module_list) : module_list(module_list) {}
 
     auto ModuleList::forward(Tensor input) -> Tensor
     {
@@ -14,12 +11,12 @@ namespace frien {
         return input;
     }
 
-    auto ModuleList::backward(Tensor input) -> Tensor
+    auto ModuleList::backward() -> void
     {
-        for (const auto& layer : this->module_list) {
-            input = layer->backward(input);
+        for (const auto& layer :
+             std::ranges::views::reverse(this->module_list)) {
+            layer->backward();
         }
-        return input;
     }
 
     auto ModuleList::zeroGrad() -> void
@@ -29,11 +26,12 @@ namespace frien {
         }
     }
 
-    auto ModuleList::getPrarams() -> std::vector<Tensor>
+    auto ModuleList::getPrarams() const -> std::vector<Tensor>
     {
         auto res = std::vector<Tensor>();
         for (const auto& layer : this->module_list) {
-            res.append_range(layer->getPrarams());
+            const auto params = layer->getPrarams();
+            res.insert(res.end(), params.begin(), params.end());
         }
         return res;
     }

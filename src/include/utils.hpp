@@ -1,9 +1,25 @@
-
 #pragma once
+
 #include <charconv>
-#include <format>
+#include <chrono>
+#include <functional>
 #include <iterator>
 #include <ranges>
+#include <sstream>
+
+#include "logging.hpp"
+
+#define ASSERT_RANGE(r_a_, r_b_)                                             \
+    do {                                                                     \
+        const auto& r_a = r_a_;                                              \
+        const auto& r_b = r_b_;                                              \
+        if (!frien::equalRange(r_a, r_b)) {                                  \
+            LogCritical(                                                     \
+                "{} != {}", frien::formatRange(r_a), frien::formatRange(r_b) \
+            );                                                               \
+            assert(false);                                                   \
+        }                                                                    \
+    } while (0)
 
 namespace frien {
     template <typename R, typename V>
@@ -13,16 +29,17 @@ namespace frien {
     template <class Range>
     auto formatRange(const Range& range) -> std::string
     {
-        auto res = std::string("{");
+        auto res = std::stringstream();
+        res << "{ ";
         for (const auto& it : range) {
-            res += std::format("{}, ", it);
+            res << it << " ";
         }
-        res += "}";
-        return res;
+        res << "}";
+        return res.str();
     }
 
     template <class R1, class R2>
-    auto equalRage(const R1& r_a, const R2& r_b) -> bool
+    auto equalRange(const R1& r_a, const R2& r_b) -> bool
     {
         size_t r_a_size = r_a.size();
         if (r_a.size() != r_b.size()) {
@@ -179,4 +196,33 @@ namespace frien {
     {
         return chunk_view(std::ranges::views::all(std::forward<R>(r)), n);
     }
+
+    class ScopeTimer {
+        // AI GENERATED
+       private:
+        std::chrono::high_resolution_clock::time_point start_time;
+        std::function<void(std::chrono::milliseconds)> callback;
+
+       public:
+        explicit ScopeTimer(std::function<void(std::chrono::milliseconds)> cb)
+            : start_time(std::chrono::high_resolution_clock::now()),
+              callback(cb)
+        {
+        }
+
+        ~ScopeTimer()
+        {
+            auto end_time = std::chrono::high_resolution_clock::now();
+            auto duration =
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    end_time - start_time
+                );
+            callback(duration);
+        }
+
+        // Delete copy operations
+        ScopeTimer(const ScopeTimer&) = delete;
+        ScopeTimer& operator=(const ScopeTimer&) = delete;
+    };
+
 };  // namespace frien

@@ -25,6 +25,16 @@ namespace frien {
         std::vector<Arg> added_args;
         std::vector<Option> added_options;
 
+        auto _contain(auto&& r, auto key) -> bool
+        {
+            for (const auto& it : r) {
+                if (it == key) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         auto parse(int argc, char** argv)
             -> std::unordered_map<std::string_view, std::string_view>
         {
@@ -56,7 +66,7 @@ namespace frien {
                         exit(0);
                     }
 
-                    if (not std::ranges::contains(option_names, key)) {
+                    if (not this->_contain(option_names, key)) {
                         this->print_help();
                         throw std::runtime_error(
                             std::string("Invalid option: ") + key.data()

@@ -28,15 +28,24 @@ namespace frien {
             Vec2 filter_size,
             size_t padding = 1,
             bool activation = true
-        );
+        )
+            : num_filter(num_filter),
+              filter_size(filter_size),
+              padding(padding),
+              activation(activation)
+        {
+            this->bias = make_tensor({num_filter}, false);
+            this->bias->enable_grad = true;
+            this->bias->grad = make_tensor(this->bias->getSize());
+        }
 
         auto forward(Tensor input) -> Tensor override;
-        auto backward(Tensor input) -> Tensor override;
+        auto backward() -> void override;
         auto zeroGrad() -> void override;
 
-        auto getPrarams() -> std::vector<Tensor> override
+        auto getPrarams() const -> std::vector<Tensor> override
         {
-            return {this->filters};
+            return {this->filters, this->bias};
         }
 
         auto save(std::ofstream& file) const -> size_t override;
@@ -49,12 +58,14 @@ namespace frien {
 
         auto addImplicitGEMMConvolution(Tensor batched_images, Tensor output)
             -> void;
+        auto implicitGEMMConvolutionBackward() -> void;
+        auto filterBackward() -> void;
+        auto inputBackward() -> void;
         auto setBias(Tensor input) -> void;
-        auto matmulBackward(Tensor input) -> void;
-        auto biasBackward(Tensor input) -> void;
+        auto biasBackward() -> void;
 
         auto relu(Tensor input, Tensor output) -> void;
-        auto reluBackward(Tensor input) -> void;
+        auto reluBackward() -> void;
     };
 
 };  // namespace frien

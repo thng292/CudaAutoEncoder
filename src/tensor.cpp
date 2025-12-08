@@ -64,7 +64,7 @@ namespace frien {
 
     auto Tensor_::copyFrom(Tensor from) const -> void
     {
-        assert(equalRage(this->getSize(), from->getSize()));
+        assert(equalRange(this->getSize(), from->getSize()));
         std::ranges::copy(from->getStorage(), this->storage.get());
     }
 

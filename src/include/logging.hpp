@@ -182,13 +182,6 @@ class Logger {
 
         // 1. Get Time
         auto const now = std::chrono::system_clock::now();
-        // std::chrono::format requires C++20.
-        // Note: Some compilers (GCC < 13) might have partial support for chrono
-        // formatting. We fall back to a manual formatting if needed, but here
-        // we assume full C++20 support.
-        auto time_str = std::format(
-            "{:%Y-%m-%d %H:%M:%S}", floor<std::chrono::seconds>(now)
-        );
 
         // 2. Format Message
         std::string user_msg = std::format(fmt, std::forward<Args>(args)...);
@@ -225,7 +218,7 @@ class Logger {
         // File format: [Date Time] [Level] [File:Line] Message
         std::string file_log_line = std::format(
             "[{}] [{}] [{}:{}] {}\n",
-            time_str,
+            now,
             level_str,
             loc.file_name(),
             loc.line(),
@@ -235,13 +228,13 @@ class Logger {
         // Console format: [Date Time] [ColoredLevel] Message (Simplified for
         // readability)
         std::string console_log_line = std::format(
-            "[{}] [{}{}{}] [{}:{}] {}\n",
-            time_str,
+            "[{}] [{}:{}] [{}{}{}] {}\n",
+            now,
+            loc.file_name(),
+            loc.line(),
             color_code,
             level_str,
             reset_code,
-            loc.file_name(),
-            loc.line(),
             user_msg
         );
 

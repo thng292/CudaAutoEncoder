@@ -1,10 +1,13 @@
 # data
 *.gz
 cifar-10-binary
+cifar-10-batches-bin
 *.ppm
 felix.sh
 # Execute
 *.exe
+*.d
+*.out
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

@@ -1,10 +1,15 @@
 # Parallel computing final project
 
+## How to buld (with the new Makefile)
+- Debug: `make debug -B -j`
+- Release `make release -B -j`
+- Version `make debug -B -j v0`
+
 ## Install Zig
 
 Check out [the install script](/scripts/install-zig.sh) or do it yourself, check out <https://ziglang.org/download/>
 
-## How to build
+## How to build (deprecated)
 
 ```sh
 zig build # Build the project (output: zig-out/bin/Final)

@@ -2,6 +2,7 @@
 #include <ranges>
 #include <vector>
 
+#include "module.hpp"
 #include "tensor.hpp"
 #include "utils.hpp"
 
@@ -22,12 +23,19 @@ namespace frien {
         };
 
         HyperParams hyper_params;
+        std::vector<std::shared_ptr<Module>> modules;
         std::vector<ParamDict> param_dicts;
         size_t time = 0;
 
         AdamOptimizer(
-            const RangeOf<Tensor> auto parameters, HyperParams hyper_param
-        );
+            std::vector<std::shared_ptr<Module>> modules,
+            HyperParams hyper_param
+        )
+            : hyper_params(hyper_param),
+              param_dicts(),
+              modules(std::move(modules))
+        {
+        }
 
         auto step() -> void;  // TODO
        private:
