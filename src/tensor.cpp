@@ -9,6 +9,10 @@
 
 namespace frien {
 
+    float* alloc_tensor_storage(size_t numel);
+    
+    void free_tensor_storage(float* ptr);
+
     Tensor_::Tensor_(
         std::span<const size_t> input_sizes,
         bool enable_grad,
@@ -26,7 +30,7 @@ namespace frien {
             numel *= input_sizes[i];
         }
 
-        float* raw_ptr = new float[numel];
+        float* raw_ptr = alloc_tensor_storage(numel);
 
         if (input_storage != nullptr) {
             std::copy(input_storage, input_storage + numel, raw_ptr);
@@ -77,7 +81,7 @@ namespace frien {
     auto Tensor_::freeStorage(float* storage) -> void
     {
         if (storage != nullptr) {
-            delete[] storage;
+            free_tensor_storage(storage);
         }
     }
 
@@ -138,7 +142,7 @@ namespace frien {
         float* old_ptr = this->storage.release();
         freeStorage(old_ptr);
 
-        float* new_data = new float[numel];
+        float* new_data = alloc_tensor_storage(numel);
         file.read(reinterpret_cast<char*>(new_data), numel * sizeof(float));
 
         this->storage.reset(new_data);
