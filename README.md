@@ -1,13 +1,16 @@
 # Parallel computing final project
-## Install
+
+## Quick Start (Kaggle)
+
+To set up the environment (C++20, NVCC 12.6) on Kaggle, run the setup script:
+
 ```sh
-sudo apt-get update && sudo apt-get install -y nvidia-cuda-toolkit
-sudo apt-get update && sudo apt-get install -y g++-13
-sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-12 100 && sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-12 100
-nvcc --version
-g++ --version
+chmod +x scripts/setup_kaggle.sh
+./scripts/setup_kaggle.sh
+source ~/.bashrc
 ```
-## How to buld (with the new Makefile)
+
+## How to build (with the new Makefile)
 - Debug: `make debug -B -j`
 - Release `make release -B -j`
 - Version `make debug -B -j v0`
