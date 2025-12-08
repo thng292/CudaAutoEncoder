@@ -1,5 +1,12 @@
 # Parallel computing final project
-
+## Install
+```sh
+sudo apt-get update && sudo apt-get install -y nvidia-cuda-toolkit
+sudo apt-get update && sudo apt-get install -y g++-13
+sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-12 100 && sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-12 100
+nvcc --version
+g++ --version
+```
 ## How to buld (with the new Makefile)
 - Debug: `make debug -B -j`
 - Release `make release -B -j`

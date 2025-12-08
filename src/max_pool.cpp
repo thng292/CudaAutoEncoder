@@ -5,7 +5,12 @@
 
 namespace frien {
 
-    auto MaxPool2D::zeroGrad() -> void { this->_cached_output->zeroGrad(); }
+    auto MaxPool2D::zeroGrad() -> void
+    {
+        if (this->_cached_output) {
+            this->_cached_output->zeroGrad();
+        }
+    }
 
     auto MaxPool2D::getPrarams() const -> std::vector<Tensor> { return {}; }
 
