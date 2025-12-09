@@ -365,8 +365,8 @@ namespace frien {
         // (NPQ, RSC)          = (NPQ, K)             (RSC, K).T
         // (NPQ, RSC)          = (NPQ, K)             (K, RSC)
 
-        this->filterBackward();
-        this->inputBackward();
+        // this->filterBackward();
+        // this->inputBackward();
     }
 
 }  // namespace frien

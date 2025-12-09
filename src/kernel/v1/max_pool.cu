@@ -1,11 +1,24 @@
 #include <cuda_runtime.h>
 
 #include <cfloat>
-#include <cstdio>
 
 #include "max_pool.hpp"
 
 namespace frien {
+
+    constexpr int BLOCK_SIZE = 256;
+
+    __device__ inline void get_nhwc_indices(
+        int idx, int C, int W_out, int H_out,
+        int& n, int& h_out, int& w_out, int& c
+    ) {
+        c = idx % C;
+        int tmp = idx / C;
+        w_out = tmp % W_out;
+        tmp = tmp / W_out;
+        h_out = tmp % H_out;
+        n = tmp / H_out;
+    }
 
     // CUDA KERNELS
 
@@ -28,12 +41,8 @@ namespace frien {
         int total_elements = N * H_out * W_out * C;
 
         if (idx < total_elements) {
-            int c = idx % C;
-            int tmp = idx / C;
-            int w_out = tmp % W_out;
-            tmp = tmp / W_out;
-            int h_out = tmp % H_out;
-            int n = tmp / H_out;
+            int n, h_out, w_out, c;
+            get_nhwc_indices(idx, C, W_out, H_out, n, h_out, w_out, c);
 
             int h_start = h_out * stride;
             int w_start = w_out * stride;
@@ -79,12 +88,8 @@ namespace frien {
         int total_elements = N * H_out * W_out * C;
 
         if (idx < total_elements) {
-            int c = idx % C;
-            int tmp = idx / C;
-            int w_out = tmp % W_out;
-            tmp = tmp / W_out;
-            int h_out = tmp % H_out;
-            int n = tmp / H_out;
+            int n, h_out, w_out, c;
+            get_nhwc_indices(idx, C, W_out, H_out, n, h_out, w_out, c);
 
             int h_start = h_out * stride;
             int w_start = w_out * stride;
@@ -116,6 +121,51 @@ namespace frien {
         }
     }
 
+    // Host Launcher Functions
+
+    void launch_max_pool_forward(
+        const float* input,
+        float* output,
+        int N,
+        int H_in,
+        int W_in,
+        int C,
+        int H_out,
+        int W_out,
+        int kernel_h,
+        int kernel_w,
+        int stride,
+        cudaStream_t stream = 0)
+    {
+        int total_elements = N * H_out * W_out * C;
+        int blocks = (total_elements + BLOCK_SIZE - 1) / BLOCK_SIZE;
+
+        max_pool_forward_kernel_nhwc<<<blocks, BLOCK_SIZE, 0, stream>>>(
+            input, output, N, H_in, W_in, C, H_out, W_out, kernel_h, kernel_w, stride);
+    }
+
+    void launch_max_pool_backward(
+        const float* input,
+        const float* grad_output,
+        float* grad_input,
+        int N,
+        int H_in,
+        int W_in,
+        int C,
+        int H_out,
+        int W_out,
+        int kernel_h,
+        int kernel_w,
+        int stride,
+        cudaStream_t stream = 0)
+    {
+        int total_elements = N * H_out * W_out * C;
+        int blocks = (total_elements + BLOCK_SIZE - 1) / BLOCK_SIZE;
+
+        max_pool_backward_kernel_nhwc<<<blocks, BLOCK_SIZE, 0, stream>>>(
+            input, grad_output, grad_input, N, H_in, W_in, C, H_out, W_out, kernel_h, kernel_w, stride);
+    }
+
     // WRAPPERS
 
     auto MaxPool2D::maxPoolForward(Tensor input, Tensor output) -> void
@@ -133,11 +183,7 @@ namespace frien {
         int H_out = (int)out_size[1];
         int W_out = (int)out_size[2];
 
-        int total_threads = N * H_out * W_out * C;
-        int blockSize = 256;
-        int gridSize = (total_threads + blockSize - 1) / blockSize;
-
-        max_pool_forward_kernel_nhwc<<<gridSize, blockSize>>>(
+        launch_max_pool_forward(
             d_in,
             d_out,
             N,
@@ -150,8 +196,6 @@ namespace frien {
             (int)this->size.x,
             (int)this->stride
         );
-
-        // cudaDeviceSynchronize();
     }
 
     auto MaxPool2D::maxPoolBackward(Tensor grad_output, Tensor grad_input)
@@ -171,11 +215,7 @@ namespace frien {
         int H_out = (int)out_size[1];
         int W_out = (int)out_size[2];
 
-        int total_threads = N * H_out * W_out * C;
-        int blockSize = 256;
-        int gridSize = (total_threads + blockSize - 1) / blockSize;
-
-        max_pool_backward_kernel_nhwc<<<gridSize, blockSize>>>(
+        launch_max_pool_backward(
             d_in,
             d_grad_out,
             d_grad_in,
@@ -189,8 +229,6 @@ namespace frien {
             (int)this->size.x,
             (int)this->stride
         );
-
-        // cudaDeviceSynchronize();
     }
 
 }  // namespace frien
