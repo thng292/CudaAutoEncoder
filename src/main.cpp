@@ -134,6 +134,16 @@ auto main(int argc, char** argv) -> int
             "Log level: DEBUG{0}, INFO{1}, WARNING{2}, ERROR{3}, CRITICAL{4}",
         .default_ = "1",
     });
+    arg_parser.addOption({
+        .name = "max-step",
+        .description = "Number of step to run, put 0 to train max.",
+        .default_ = "0",
+    });
+    arg_parser.addOption({
+        .name = "checkpoint-step",
+        .description = "Number of step to save checkpoint, put 0 to train max.",
+        .default_ = "0",
+    });
 
     try {
         const auto args = arg_parser.parse(argc, argv);
@@ -216,6 +226,14 @@ auto main(int argc, char** argv) -> int
         );
 
         auto loss_fn = frien::MSELoss();
+        auto save_checkpoint = [&]() {
+            auto checkpoint_path =
+                std::filesystem::path(args.at("checkpoint-path"));
+            std::filesystem::create_directories(checkpoint_path);
+            auto outfile =
+                std::ofstream(checkpoint_path / "model.bin", std::ios::binary);
+            model.save(outfile);
+        };
 
         LogInfo("Init: training");
         size_t num_batches = (dataset.train.size() - 1) / batch_size + 1;
@@ -227,6 +245,10 @@ auto main(int argc, char** argv) -> int
         auto elapesed_time = Millis(0);
         auto left_time = Millis(0);
         float loss_val = 0;
+        size_t num_step = 0;
+        size_t max_step = frien::to_int<size_t>(args.at("max-step")).value();
+        size_t checkpoint_step =
+            frien::to_int<size_t>(args.at("checkpoint-step")).value();
 
         for (size_t epoch = 0; epoch < num_epoch; epoch++) {
             current_batches = 0;
@@ -276,18 +298,19 @@ auto main(int argc, char** argv) -> int
                     });
                     optimizer.step();
                 }
+
+                num_step += 1;
                 current_batches += 1;
+                if (num_step == checkpoint_step) {
+                    save_checkpoint();
+                }
+                if (num_step == max_step) {
+                    save_checkpoint();
+                    return 0;
+                }
             }
         }
-
-        {
-            auto checkpoint_path =
-                std::filesystem::path(args.at("checkpoint-path"));
-            std::filesystem::create_directories(checkpoint_path.parent_path());
-            auto outfile =
-                std::ofstream(checkpoint_path / "model.bin", std::ios::binary);
-            model.save(outfile);
-        }
+        save_checkpoint();
     } catch (const std::exception& e) {
         LogError("{}", e.what());
         return 1;
