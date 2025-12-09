@@ -54,6 +54,7 @@ CU_SOURCES := \
     src/kernel/$(KERNEL_VERSION)/max_pool.cu \
     src/kernel/$(KERNEL_VERSION)/upsample.cu \
     src/kernel/$(KERNEL_VERSION)/loss.cu \
+    src/kernel/$(KERNEL_VERSION)/tensor.cu \
     src/kernel/$(KERNEL_VERSION)/fused_adam.cu
 
 CPP_OBJS := $(patsubst src/%.cpp, $(OBJ_DIR)/%.o, $(CPP_SOURCES))
