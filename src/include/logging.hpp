@@ -32,24 +32,10 @@
         std::source_location::current(), fmt __VA_OPT__(, ) __VA_ARGS__ \
     )
 
-/**
- * @brief Log Level Enum
- */
 enum class LogLevel : uint8_t { DEBUG, INFO, WARNING, ERROR, CRITICAL };
 
-/**
- * @brief A C++20 Static Logger class.
- * * Usage:
- * Logger::Init("application.log");
- * Logger::Info("Hello, {}!", "World");
- */
 class Logger {
    public:
-    /**
-     * @brief Initialize the logger.
-     * @param filename Path to the log file.
-     * @param outputConsole Whether to output to std::cout as well.
-     */
     static void Init(
         const std::filesystem::path& filename, bool outputConsole = true
     )
@@ -58,20 +44,10 @@ class Logger {
         GetInstance().m_consoleOutput = outputConsole;
     }
 
-    /**
-     * @brief Set the minimum logging level.
-     */
     static void SetLogLevel(LogLevel level)
     {
         GetInstance().m_minLevel = level;
     }
-
-    // -------------------------------------------------------------------------
-    // Public Logging Methods
-    // We use std::format_string to enable compile-time format string checks.
-    // We uses std::source_location::current() as a default argument to capture
-    // call site.
-    // -------------------------------------------------------------------------
 
     template <typename... Args>
     static void Debug(
@@ -127,10 +103,8 @@ class Logger {
     }
 
    private:
-    // Private Constructor for Singleton Pattern
     Logger() = default;
 
-    // Destructor closes the file automatically
     ~Logger()
     {
         if (m_logFile.is_open()) {
@@ -144,7 +118,6 @@ class Logger {
     bool m_consoleOutput = true;
     LogLevel m_minLevel = LogLevel::DEBUG;
 
-    // Singleton Accessor
     static auto GetInstance() -> Logger&
     {
         static Logger instance;
@@ -161,9 +134,6 @@ class Logger {
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Internal Log Driver
-    // -------------------------------------------------------------------------
     template <typename... Args>
     static void Log(
         LogLevel level,
@@ -174,19 +144,17 @@ class Logger {
     {
         auto& instance = GetInstance();
 
-        // Early exit if level is too low, atomic read would be better for high
-        // per, but for simple logging this suffices.
         if (level < instance.m_minLevel) {
             return;
         }
 
-        // 1. Get Time
-        auto const now = std::chrono::system_clock::now();
+        auto const now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                             std::chrono::system_clock::now().time_since_epoch()
+        )
+                             .count();
 
-        // 2. Format Message
         std::string user_msg = std::format(fmt, std::forward<Args>(args)...);
 
-        // 3. Prepare Metadata (Level Name, Colors, File/Line)
         std::string_view level_str;
         std::string_view color_code;
 
@@ -214,7 +182,6 @@ class Logger {
         }
         const std::string_view reset_code = "\033[0m";
 
-        // 4. Compose Final Strings
         // File format: [Date Time] [Level] [File:Line] Message
         std::string file_log_line = std::format(
             "[{}] [{}] [{}:{}] {}\n",
@@ -238,7 +205,6 @@ class Logger {
             user_msg
         );
 
-        // 5. Thread-Safe Output
         {
             std::lock_guard<std::mutex> lock(instance.m_mutex);
 
@@ -248,7 +214,7 @@ class Logger {
 
             if (instance.m_logFile.is_open()) {
                 instance.m_logFile << file_log_line;
-                instance.m_logFile.flush();  // Ensure data hits disk
+                // instance.m_logFile.flush();  // Ensure data hits disk
             }
         }
     }

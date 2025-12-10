@@ -1,5 +1,9 @@
 #include "load_data.hpp"
 
+#include <random>
+
+#include "logging.hpp"
+
 namespace frien {
 
     void read_cifar10_batch(
@@ -9,6 +13,7 @@ namespace frien {
     {
         std::ifstream file(filepath, std::ios::binary);
         if (!file.is_open()) {
+            LogCritical("Failed to open file: {}", filepath.string());
             throw std::runtime_error(
                 "Failed to open file: " + filepath.string()
             );
@@ -30,7 +35,7 @@ namespace frien {
         }
     }
 
-    CIFAR10_Dataset::CIFAR10_Dataset(std::string_view path)
+    CIFAR10_Dataset::CIFAR10_Dataset(std::string_view path, bool shuffle)
     {
         std::filesystem::path base_path(path);
         std::filesystem::path data_path = base_path;
@@ -52,9 +57,11 @@ namespace frien {
         }
 
         if (!found) {
-            std::cerr << "Warning: Could not find data_batch_1.bin in common "
-                         "locations. Trying: "
-                      << data_path << "\n";
+            LogWarn(
+                "Could not find data_batch_1.bin in common location. Trying: "
+                "{}",
+                data_path.string()
+            );
         }
 
         // Read labels from batches.meta.txt
@@ -68,8 +75,9 @@ namespace frien {
                 }
             }
         } else {
-            std::cerr << "Warning: Could not open " << meta_path
-                      << ". Using default labels.\n";
+            LogWarn(
+                "Could not open {}. Using default labels.", meta_path.string()
+            );
             labels = {
                 "airplane",
                 "automobile",
@@ -84,15 +92,24 @@ namespace frien {
             };
         }
 
+        std::random_device rd;
+        std::mt19937 mt(rd());
+
         // Read training batches
         // data_batch_1.bin ... data_batch_5.bin
         for (int i : std::views::iota(1, 6)) {
             std::string filename = "data_batch_" + std::to_string(i) + ".bin";
             read_cifar10_batch(data_path / filename, train.rows);
+            if (shuffle) {
+                std::ranges::shuffle(train.rows, mt);
+            }
         }
 
         // Read test batch
         read_cifar10_batch(data_path / "test_batch.bin", test.rows);
+        if (shuffle) {
+            std::ranges::shuffle(test.rows, mt);
+        }
     }
 
 }  // namespace frien

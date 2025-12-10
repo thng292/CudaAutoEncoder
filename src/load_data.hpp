@@ -49,6 +49,6 @@ namespace frien {
         DatasetSplit<Row> train;
         DatasetSplit<Row> test;
 
-        CIFAR10_Dataset(std::string_view path);
+        CIFAR10_Dataset(std::string_view path, bool shuffle = true);
     };
 }  // namespace frien

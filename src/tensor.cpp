@@ -10,7 +10,7 @@
 namespace frien {
 
     float* alloc_tensor_storage(size_t numel);
-    
+
     void free_tensor_storage(float* ptr);
 
     Tensor_::Tensor_(
@@ -119,7 +119,7 @@ namespace frien {
     {
         if (!file.is_open()) return;
 
-        size_t loaded_ndim;
+        size_t loaded_ndim = 0;
         file.read(reinterpret_cast<char*>(&loaded_ndim), sizeof(loaded_ndim));
         this->ndim = loaded_ndim;
 
@@ -148,10 +148,7 @@ namespace frien {
         this->storage.reset(new_data);
 
         if (this->enable_grad) {
-            std::vector<size_t> sizes_vec(
-                this->sizes.get(), this->sizes.get() + this->ndim
-            );
-            this->grad = Tensor_::make(sizes_vec, false, nullptr);
+            this->grad = Tensor_::make(this->getSize(), false, nullptr);
         } else {
             this->grad = nullptr;
         }
