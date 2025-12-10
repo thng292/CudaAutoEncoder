@@ -83,8 +83,6 @@ namespace frien {
         V base_{};                                  // The underlying range
         std::ranges::range_difference_t<V> n_ = 0;  // The chunk size
 
-        // --- Part 2: The iterator for chunk_view ---
-        // This iterator moves from the start of one chunk to the next
         class Iterator {
            private:
             std::ranges::iterator_t<V> current_{};

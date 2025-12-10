@@ -95,16 +95,8 @@ class AutoEncoder : public frien::ModuleList {
     }
 };
 
-struct ProcessedBatch {
-    Tensor images;
-};
-
 struct NullDeleter {
-    void operator()(void const* /*unused*/) const
-    {
-        // Do nothing. The object is static and will be destroyed automatically
-        // when the program terminates.
-    }
+    void operator()(void const* /*unused*/) const {}
 };
 
 auto main(int argc, char** argv) -> int
@@ -159,63 +151,69 @@ auto main(int argc, char** argv) -> int
                 .at(frien::to_int<size_t>(args.at("log-level")).value())
         );
 
-        LogInfo("Readed args:");
+        std::string combined = "{ ";
         for (auto arg : args) {
-            LogInfo("{}: {}", arg.first, arg.second);
+            combined += arg.first;
+            combined += ": ";
+            combined += arg.second;
+            combined += ", ";
         }
+        combined += "}";
+        LogInfo("Readed args: {}", combined);
 
         const auto num_epoch = frien::to_int<size_t>(args.at("epoch")).value();
         const auto batch_size =
             frien::to_int<size_t>(args.at("batch-size")).value();
+        auto max_step = frien::to_int<size_t>(args.at("max-step")).value();
+        const auto checkpoint_step =
+            frien::to_int<size_t>(args.at("checkpoint-step")).value();
 
         LogInfo("Reading data");
-        auto dataset = frien::CIFAR10_Dataset(args.at("data-path"));
-        LogInfo("Train size: {}", dataset.train.size());
-        LogInfo("Test  size: {}", dataset.test.size());
-        // assert(dataset.labels.size() == 10);
-        // assert(dataset.train.size() == 50'000);
-        // assert(dataset.test.size() == 10'000);
+        auto dataset = frien::CIFAR10_Dataset(args.at("data-path"), true);
+        LogInfo(
+            "Train size: {}. Test  size: {}.",
+            dataset.train.size(),
+            dataset.test.size()
+        );
 
         auto batched_train =
             dataset.train | frien::chunk(batch_size) |
-            std::views::transform([](const auto& batch) -> ProcessedBatch {
-                // TODO
-                // R...G...B... -> RGB RGB ... RGB
-                // Normalize in range [0, 1]
-                //
-                size_t current_batch_size = std::ranges::distance(batch);
-                // Shape: B, 32, 32, 3 (NHWC)
-                auto shape =
-                    std::array<size_t, 4>{current_batch_size, 32, 32, 3};
-                Tensor images = frien::make_tensor(shape, false);
+            std::views::transform(
+                [](const auto& batch) -> Tensor {
+                    // R...G...B... -> RGB RGB ... RGB
+                    // Normalize in range [0, 1]
+                    // Shape: B, 32, 32, 3 (NHWC)
+                    auto shape = std::array<size_t, 4>{batch.size(), 32, 32, 3};
+                    Tensor images = frien::make_tensor(shape, false);
 
-                float* data = images->getStorage().data();
+                    auto& data = images->storage;
 
-                size_t b = 0;
-                for (const auto& row : batch) {
-                    for (size_t h = 0; h < 32; ++h) {
-                        for (size_t w = 0; w < 32; ++w) {
-                            // CIFAR is CHW: R(1024) G(1024) B(1024)
-                            uint8_t r = row.image[0 * 1024 + h * 32 + w];
-                            uint8_t g = row.image[1 * 1024 + h * 32 + w];
-                            uint8_t b_val = row.image[2 * 1024 + h * 32 + w];
+                    size_t batch_num = 0;
+                    for (const auto& row : batch) {
+                        for (size_t h = 0; h < 32; ++h) {
+                            for (size_t w = 0; w < 32; ++w) {
+                                // CIFAR is CHW: R(1024) G(1024) B(1024)
+                                uint8_t r = row.image[0 * 1024 + h * 32 + w];
+                                uint8_t g = row.image[1 * 1024 + h * 32 + w];
+                                uint8_t b = row.image[2 * 1024 + h * 32 + w];
 
-                            // Target is NHWC: b * 32*32*3 + h * 32*3 + w * 3 +
-                            // c
-                            size_t base_idx =
-                                b * 32 * 32 * 3 + h * 32 * 3 + w * 3;
+                                // Target is NHWC:
+                                // batch_num*32*32*3 + h*32*3 + w*3 + c
+                                size_t base_idx = batch_num * 32 * 32 * 3 +
+                                                  h * 32 * 3 + w * 3;
 
-                            // Normalize 0-255 -> 0.0-1.0
-                            data[base_idx + 0] = static_cast<float>(r) / 255.0f;
-                            data[base_idx + 1] = static_cast<float>(g) / 255.0f;
-                            data[base_idx + 2] =
-                                static_cast<float>(b_val) / 255.0f;
+                                // Normalize 0-255 -> 0.0-1.0
+                                data[base_idx + 0] = float(r) / 255.0f;
+                                data[base_idx + 1] = float(g) / 255.0f;
+                                data[base_idx + 2] = float(b) / 255.0f;
+                            }
                         }
+                        batch_num++;
                     }
-                    b++;
+                    return images;
                 }
-                return ProcessedBatch{.images = images};
-            });
+
+            );
 
         LogInfo("Init: model");
         auto model = AutoEncoder();
@@ -226,54 +224,53 @@ auto main(int argc, char** argv) -> int
         );
 
         auto loss_fn = frien::MSELoss();
-        auto save_checkpoint = [&]() {
+        auto save_checkpoint = [&](size_t num_step) {
             auto checkpoint_path =
                 std::filesystem::path(args.at("checkpoint-path"));
             std::filesystem::create_directories(checkpoint_path);
-            auto outfile =
-                std::ofstream(checkpoint_path / "model.bin", std::ios::binary);
+            auto outfile = std::ofstream(
+                checkpoint_path / std::format("model_{}.bin", num_step),
+                std::ios::binary
+            );
             model.save(outfile);
         };
 
         LogInfo("Init: training");
-        size_t num_batches = (dataset.train.size() - 1) / batch_size + 1;
-        size_t current_batches = 0;
+        float loss_val = 0;
+        size_t num_step = 0;
+        const size_t num_step_in_epoch =
+            (dataset.train.size() - 1) / batch_size + 1;
+        max_step = (max_step == 0) ? (num_epoch * num_step_in_epoch) : max_step;
+
         using Millis = std::chrono::milliseconds;
         auto forward_time = Millis(0);
         auto backward_time = Millis(0);
         auto optimizer_time = Millis(0);
         auto elapesed_time = Millis(0);
         auto left_time = Millis(0);
-        float loss_val = 0;
-        size_t num_step = 0;
-        size_t max_step = frien::to_int<size_t>(args.at("max-step")).value();
-        size_t checkpoint_step =
-            frien::to_int<size_t>(args.at("checkpoint-step")).value();
 
         for (size_t epoch = 0; epoch < num_epoch; epoch++) {
-            current_batches = 0;
+            if (num_step == max_step) {
+                break;
+            }
             LogWarn("Epoch #{}", epoch);
-            for (const auto& batch : batched_train) {
+            for (const Tensor& batch : batched_train) {
                 frien::ScopeTimer total_timer([&](Millis milis) {
                     elapesed_time += milis;
-                    left_time = Millis(
-                        (elapesed_time.count() / current_batches + 1) *
-                        (num_batches - current_batches - 1)
-                    );
+                    left_time =
+                        Millis(elapesed_time.count() / num_step * max_step);
                     LogWarn(
-                        "Time: {}/{}. Loss: {}",
+                        "Time: {}/{}. Loss: {}. Breakdown: FW {}, BW {}, OP "
+                        "{}.",
                         std::chrono::hh_mm_ss(elapesed_time),
                         std::chrono::hh_mm_ss(left_time),
-                        loss_val
-                    );
-                    LogInfo(
-                        "Breakdown: FW {}, BW {}, OP {}",
+                        loss_val,
                         forward_time,
                         backward_time,
                         optimizer_time
                     );
                 });
-                LogWarn("Batch: {}/{}", current_batches, num_batches);
+                LogWarn("Step: {}/{}", num_step, max_step);
                 Tensor prediction = nullptr;
                 model.zeroGrad();
                 {
@@ -281,9 +278,9 @@ auto main(int argc, char** argv) -> int
                     frien::ScopeTimer timer([&](Millis milis) {
                         forward_time = milis;
                     });
-                    prediction = model.forward(batch.images);
+                    prediction = model.forward(batch);
                 }
-                loss_val = loss_fn.forward(prediction, batch.images);
+                loss_val = loss_fn.forward(prediction, batch);
                 {
                     LogInfo("Backwarding");
                     frien::ScopeTimer timer([&](Millis milis) {
@@ -300,17 +297,15 @@ auto main(int argc, char** argv) -> int
                 }
 
                 num_step += 1;
-                current_batches += 1;
-                if (num_step == checkpoint_step) {
-                    save_checkpoint();
+                if (checkpoint_step != 0 && (num_step % checkpoint_step) == 0) {
+                    save_checkpoint(num_step);
                 }
                 if (num_step == max_step) {
-                    save_checkpoint();
-                    return 0;
+                    break;
                 }
             }
         }
-        save_checkpoint();
+        save_checkpoint(num_step);
     } catch (const std::exception& e) {
         LogError("{}", e.what());
         return 1;
