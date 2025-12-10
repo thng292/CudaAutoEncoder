@@ -29,7 +29,7 @@ NVCC := nvcc
 OUTPUT := main.out
 OBJ_DIR := build/$(CONFIG)
 
-CXXFLAGS := -Isrc/include -std=c++20 -arch=native -MMD -MP -Xcompiler "-fopenmp" -lgomp
+CXXFLAGS := -Isrc/include -std=c++20 -arch=sm_75 -MMD -MP -Xcompiler "-fopenmp" -lgomp -allow-unsupported-compiler
 
 ifeq ($(CONFIG),debug)
     CXXFLAGS += -G -g -Xcompiler "-fsanitize=address" -DNRELEASE
