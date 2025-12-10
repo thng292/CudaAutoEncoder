@@ -184,11 +184,11 @@ class Logger {
 
         // File format: [Date Time] [Level] [File:Line] Message
         std::string file_log_line = std::format(
-            "[{}] [{}] [{}:{}] {}\n",
+            "[{}] [{}:{}] [{}] {}\n",
             now,
-            level_str,
             loc.file_name(),
             loc.line(),
+            level_str,
             user_msg
         );
 
@@ -214,7 +214,7 @@ class Logger {
 
             if (instance.m_logFile.is_open()) {
                 instance.m_logFile << file_log_line;
-                // instance.m_logFile.flush();  // Ensure data hits disk
+                instance.m_logFile.flush();  // Ensure data hits disk
             }
         }
     }

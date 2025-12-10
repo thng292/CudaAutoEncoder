@@ -101,6 +101,7 @@ struct NullDeleter {
 
 auto main(int argc, char** argv) -> int
 {
+    Logger::Init("train.log", true);
     auto arg_parser = frien::CLArgsParser{};
     arg_parser.addArg({
         .name = "data-path",
