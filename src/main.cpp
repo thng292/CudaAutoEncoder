@@ -105,7 +105,8 @@ auto main(int argc, char** argv) -> int
 {
     frien::ScopeTimer main_timer([](auto millis) {
         LogWarn("Training done. Take: {}", std::chrono::hh_mm_ss(millis));
-    }) const auto start_time = std::chrono::system_clock::now();
+    });
+    const auto start_time = std::chrono::system_clock::now();
     Logger::Init(std::format("train_{0:%F}T{0:%R%z}.log", start_time), true);
     auto arg_parser = frien::CLArgsParser{};
     arg_parser.addArg({
