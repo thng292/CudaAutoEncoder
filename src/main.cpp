@@ -103,7 +103,9 @@ struct NullDeleter {
 
 auto main(int argc, char** argv) -> int
 {
-    const auto start_time = std::chrono::system_clock::now();
+    frien::ScopeTimer main_timer([](auto millis) {
+        LogWarn("Training done. Take: {}", std::chrono::hh_mm_ss(millis));
+    }) const auto start_time = std::chrono::system_clock::now();
     Logger::Init(std::format("train_{0:%F}T{0:%R%z}.log", start_time), true);
     auto arg_parser = frien::CLArgsParser{};
     arg_parser.addArg({
@@ -229,11 +231,11 @@ auto main(int argc, char** argv) -> int
             auto checkpoint_path =
                 std::filesystem::path(args.at("checkpoint-path"));
             std::filesystem::create_directories(checkpoint_path);
-            auto outfile = std::ofstream(
-                checkpoint_path / std::format("model_{}.bin", num_step),
-                std::ios::binary
-            );
+            auto model_path =
+                checkpoint_path / std::format("model_{}.bin", num_step);
+            auto outfile = std::ofstream(model_path, std::ios::binary);
             model.save(outfile);
+            LogWarn("Checkpoint saved to: {}", model_path.string());
         };
 
         LogInfo("Init: training");
