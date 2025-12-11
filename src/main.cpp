@@ -252,6 +252,7 @@ auto main(int argc, char** argv) -> int
         auto optimizer_time = Millis(0);
         auto elapesed_time = Millis(0);
         auto left_time = Millis(0);
+        constexpr auto drop_last_batch = true;
 
         for (size_t epoch = 0; epoch < num_epoch; epoch++) {
             if (num_step == max_step) {
@@ -259,6 +260,9 @@ auto main(int argc, char** argv) -> int
             }
             LogWarn("Epoch #{}", epoch);
             for (const Tensor& batch : batched_train) {
+                if (drop_last_batch and batch->getSize()[0] != batch_size) {
+                    continue;
+                }
                 frien::ScopeTimer total_timer([&](Millis milis) {
                     elapesed_time += milis;
                     left_time = Millis(
