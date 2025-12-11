@@ -5,7 +5,7 @@ cifar-10-batches-bin
 *.ppm
 felix.sh
 *.deb
-model.bin
+model*.bin
 # Execute
 *.exe
 *.d

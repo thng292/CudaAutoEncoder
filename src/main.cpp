@@ -1,3 +1,5 @@
+#include <cuda_runtime.h>
+
 #include <cassert>
 #include <cstdint>
 #include <filesystem>
@@ -101,7 +103,8 @@ struct NullDeleter {
 
 auto main(int argc, char** argv) -> int
 {
-    Logger::Init("train.log", true);
+    const auto start_time = std::chrono::system_clock::now();
+    Logger::Init(std::format("train_{0:%F}T{0:%R%z}.log", start_time), true);
     auto arg_parser = frien::CLArgsParser{};
     arg_parser.addArg({
         .name = "data-path",
@@ -179,42 +182,39 @@ auto main(int argc, char** argv) -> int
 
         auto batched_train =
             dataset.train | frien::chunk(batch_size) |
-            std::views::transform(
-                [](const auto& batch) -> Tensor {
-                    // R...G...B... -> RGB RGB ... RGB
-                    // Normalize in range [0, 1]
-                    // Shape: B, 32, 32, 3 (NHWC)
-                    auto shape = std::array<size_t, 4>{batch.size(), 32, 32, 3};
-                    Tensor images = frien::make_tensor(shape, false);
+            std::views::transform([](const auto& batch) -> Tensor {
+                // R...G...B... -> RGB RGB ... RGB
+                // Normalize in range [0, 1]
+                // Shape: B, 32, 32, 3 (NHWC)
+                auto shape = std::array<size_t, 4>{batch.size(), 32, 32, 3};
+                Tensor images = frien::make_tensor(shape, false);
 
-                    auto& data = images->storage;
+                auto& data = images->storage;
 
-                    size_t batch_num = 0;
-                    for (const auto& row : batch) {
-                        for (size_t h = 0; h < 32; ++h) {
-                            for (size_t w = 0; w < 32; ++w) {
-                                // CIFAR is CHW: R(1024) G(1024) B(1024)
-                                uint8_t r = row.image[0 * 1024 + h * 32 + w];
-                                uint8_t g = row.image[1 * 1024 + h * 32 + w];
-                                uint8_t b = row.image[2 * 1024 + h * 32 + w];
+                size_t batch_num = 0;
+                for (const auto& row : batch) {
+                    for (size_t h = 0; h < 32; ++h) {
+                        for (size_t w = 0; w < 32; ++w) {
+                            // CIFAR is CHW: R(1024) G(1024) B(1024)
+                            uint8_t r = row.image[0 * 1024 + h * 32 + w];
+                            uint8_t g = row.image[1 * 1024 + h * 32 + w];
+                            uint8_t b = row.image[2 * 1024 + h * 32 + w];
 
-                                // Target is NHWC:
-                                // batch_num*32*32*3 + h*32*3 + w*3 + c
-                                size_t base_idx = batch_num * 32 * 32 * 3 +
-                                                  h * 32 * 3 + w * 3;
+                            // Target is NHWC:
+                            // batch_num*32*32*3 + h*32*3 + w*3 + c
+                            size_t base_idx =
+                                batch_num * 32 * 32 * 3 + h * 32 * 3 + w * 3;
 
-                                // Normalize 0-255 -> 0.0-1.0
-                                data[base_idx + 0] = float(r) / 255.0f;
-                                data[base_idx + 1] = float(g) / 255.0f;
-                                data[base_idx + 2] = float(b) / 255.0f;
-                            }
+                            // Normalize 0-255 -> 0.0-1.0
+                            data[base_idx + 0] = float(r) / 255.0f;
+                            data[base_idx + 1] = float(g) / 255.0f;
+                            data[base_idx + 2] = float(b) / 255.0f;
                         }
-                        batch_num++;
                     }
-                    return images;
+                    batch_num += 1;
                 }
-
-            );
+                return images;
+            });
 
         LogInfo("Init: model");
         auto model = AutoEncoder();
@@ -258,11 +258,11 @@ auto main(int argc, char** argv) -> int
             for (const Tensor& batch : batched_train) {
                 frien::ScopeTimer total_timer([&](Millis milis) {
                     elapesed_time += milis;
-                    left_time =
-                        Millis(elapesed_time.count() / num_step * max_step);
+                    left_time = Millis(
+                        elapesed_time.count() / num_step * (max_step - num_step)
+                    );
                     LogWarn(
-                        "Time: {}/{}. Loss: {}. Breakdown: FW {}, BW {}, OP "
-                        "{}.",
+                        "Time: {}/{}. Loss: {}. FW {}, BW {}, OP {}.",
                         std::chrono::hh_mm_ss(elapesed_time),
                         std::chrono::hh_mm_ss(left_time),
                         loss_val,

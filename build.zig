@@ -69,7 +69,7 @@ pub fn build(b: *std.Build) !void {
             .needed = true,
             .preferred_link_mode = .static,
         });
-    // }
+    }
 
     for (files_to_compile.items) |file| {
         if (b.verbose) {
