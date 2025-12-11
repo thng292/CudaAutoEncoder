@@ -9,9 +9,16 @@ namespace frien {
     constexpr int BLOCK_SIZE = 256;
 
     __device__ inline void get_nhwc_indices(
-        int idx, int C, int W_out, int H_out,
-        int& n, int& h_out, int& w_out, int& c
-    ) {
+        int idx,
+        int C,
+        int W_out,
+        int H_out,
+        int& n,
+        int& h_out,
+        int& w_out,
+        int& c
+    )
+    {
         c = idx % C;
         int tmp = idx / C;
         w_out = tmp % W_out;
@@ -135,13 +142,26 @@ namespace frien {
         int kernel_h,
         int kernel_w,
         int stride,
-        cudaStream_t stream = 0)
+        cudaStream_t stream = 0
+    )
     {
         int total_elements = N * H_out * W_out * C;
         int blocks = (total_elements + BLOCK_SIZE - 1) / BLOCK_SIZE;
 
         max_pool_forward_kernel_nhwc<<<blocks, BLOCK_SIZE, 0, stream>>>(
-            input, output, N, H_in, W_in, C, H_out, W_out, kernel_h, kernel_w, stride);
+            input,
+            output,
+            N,
+            H_in,
+            W_in,
+            C,
+            H_out,
+            W_out,
+            kernel_h,
+            kernel_w,
+            stride
+        );
+        cudaDeviceSynchronize();
     }
 
     void launch_max_pool_backward(
@@ -157,13 +177,27 @@ namespace frien {
         int kernel_h,
         int kernel_w,
         int stride,
-        cudaStream_t stream = 0)
+        cudaStream_t stream = 0
+    )
     {
         int total_elements = N * H_out * W_out * C;
         int blocks = (total_elements + BLOCK_SIZE - 1) / BLOCK_SIZE;
 
         max_pool_backward_kernel_nhwc<<<blocks, BLOCK_SIZE, 0, stream>>>(
-            input, grad_output, grad_input, N, H_in, W_in, C, H_out, W_out, kernel_h, kernel_w, stride);
+            input,
+            grad_output,
+            grad_input,
+            N,
+            H_in,
+            W_in,
+            C,
+            H_out,
+            W_out,
+            kernel_h,
+            kernel_w,
+            stride
+        );
+        cudaDeviceSynchronize();
     }
 
     // WRAPPERS

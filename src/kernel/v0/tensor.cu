@@ -1,16 +1,15 @@
-#include <cstdio>
 #include <cstddef>
+#include <cstdio>
 
 namespace frien {
 
-    float* alloc_tensor_storage(size_t numel) {
-        return new float[numel];
-    }
+    float* alloc_tensor_storage(size_t numel) { return new float[numel]; }
 
-    void free_tensor_storage(float* ptr) {
+    void free_tensor_storage(float* ptr)
+    {
         if (ptr) {
             delete[] ptr;
         }
     }
 
-} // namespace frien
+}  // namespace frien

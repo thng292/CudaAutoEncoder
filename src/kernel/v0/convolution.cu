@@ -300,12 +300,15 @@ namespace frien {
                         for (int k = 0; k < K; ++k) {
                             // dOutput[n, p, q, k]
                             size_t out_idx =
-                                ((size_t)n * P * Q + (size_t)p * Q + (size_t)q) * K + k;
+                                ((size_t)n * P * Q + (size_t)p * Q + (size_t)q
+                                ) * K +
+                                k;
                             float d_out =
                                 this->_intermediate->grad->storage[out_idx];
 
                             // Filter[k, r, s, c]
-                            auto filter_idx = std::array<int, 4>{k, r, s, (int)c};
+                            auto filter_idx =
+                                std::array<int, 4>{k, r, s, (int)c};
                             float w_val = getPixels(this->filters, filter_idx);
 
                             accum += d_out * w_val;

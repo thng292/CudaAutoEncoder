@@ -122,6 +122,7 @@ namespace frien {
             (int)this->size.y,
             (int)this->size.x
         );
+        cudaDeviceSynchronize();
     }
 
     auto UpSample2D::upsampleBackward(Tensor grad_output, Tensor grad_input)
@@ -156,6 +157,7 @@ namespace frien {
             (int)this->size.y,
             (int)this->size.x
         );
+        cudaDeviceSynchronize();
     }
 
 }  // namespace frien

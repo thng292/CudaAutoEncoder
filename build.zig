@@ -57,11 +57,12 @@ pub fn build(b: *std.Build) !void {
         .{ .cwd_relative = "/usr/local/cuda/lib64" },
     );
     const system_libs = [_][]const u8{
-        "cudadevrt",
+        "cuda",
         "cudart_static",
+        "cudadevrt",
         "rt",
-        "pthread",
         "dl",
+        "pthread",
     };
     for (system_libs) |lib| {
         exe.root_module.linkSystemLibrary(lib, .{
@@ -109,7 +110,8 @@ pub fn build(b: *std.Build) !void {
             nvcc.addArgs(&.{
                 try std.fmt.allocPrint(b.allocator, "-arch={s}", .{cuda_arch}),
                 "-c", // Compile only
-                // "-Xcompiler",
+                "-Xcompiler",
+                "-fPIC",
                 "--std=c++20",
                 "-Isrc/include",
                 "-o",
