@@ -6,6 +6,8 @@ cifar-10-batches-bin
 felix.sh
 *.deb
 model*.bin
+*features.bin
+*labels.bin
 # Execute
 *.exe
 *.d
