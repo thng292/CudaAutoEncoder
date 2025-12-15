@@ -39,6 +39,7 @@ endif
 
 # --- 3. Sources & Objects ---
 CPP_SOURCES := \
+    src/grandom.cpp \
     src/adam.cpp \
     src/convolution.cpp \
     src/load_data.cpp \

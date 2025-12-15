@@ -12,8 +12,8 @@ namespace frien {
         float* g_data = grad_output->storage.get();
 
         size_t numel = pred->getSize1D();
-        double sum_sq_error = 0.0;
-        float scale = 2.0f / static_cast<float>(numel);
+        float sum_sq_error = 0.0;
+        float scale = 2.0f / numel;
 
 #pragma omp parallel for reduction(+ : sum_sq_error)
         for (size_t i = 0; i < numel; ++i) {
@@ -22,7 +22,7 @@ namespace frien {
             g_data[i] = diff * scale;
         }
 
-        return static_cast<float>(sum_sq_error / static_cast<double>(numel));
+        return sum_sq_error / numel;
     }
 
 }  // namespace frien

@@ -1,6 +1,8 @@
 #include <cstddef>
 #include <cstdio>
 
+#include "tensor.hpp"
+
 namespace frien {
 
     float* alloc_tensor_storage(size_t numel) { return new float[numel]; }
@@ -11,5 +13,7 @@ namespace frien {
             delete[] ptr;
         }
     }
+
+    auto Tensor_::toDevice(Device device) -> void {}
 
 }  // namespace frien

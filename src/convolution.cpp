@@ -94,7 +94,7 @@ namespace frien {
             input, this->_intermediate
         );  // Write to _intermediate
 
-        if (not this->_cached_output) {
+        if (not this->_cached_output and this->activation) {
             this->_cached_output = make_tensor(this->_intermediate->getSize());
             if (this->_cached_output->enable_grad == false) {
                 this->_cached_output->enable_grad = true;
@@ -102,13 +102,19 @@ namespace frien {
                     make_tensor(this->_cached_output->getSize());
             }
         }
-        this->relu(this->_intermediate, this->_cached_output);
+        if (this->activation) {
+            this->relu(this->_intermediate, this->_cached_output);
+        } else {
+            this->_cached_output = this->_intermediate;
+        }
         return this->_cached_output;
     }
 
     auto Convolution::backward() -> void
     {
-        this->reluBackward();
+        if (this->activation) {
+            this->reluBackward();
+        }
         this->biasBackward();
         this->implicitGEMMConvolutionBackward();
     }

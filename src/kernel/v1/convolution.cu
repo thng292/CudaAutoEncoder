@@ -338,7 +338,7 @@ namespace frien {
         }
     }
 
-    auto Convolution::filterBackward() -> void
+    auto Convolution::inputBackward() -> void
     {
         const auto N = this->_cached_input->sizes[0];
         const auto H = this->_cached_input->sizes[1];
@@ -434,7 +434,7 @@ namespace frien {
         }
     }
 
-    auto Convolution::inputBackward() -> void
+    auto Convolution::filterBackward() -> void
     {
         if (not this->_cached_input->enable_grad) {
             return;
@@ -489,8 +489,8 @@ namespace frien {
         // (NPQ, RSC)          = (NPQ, K)             (RSC, K).T
         // (NPQ, RSC)          = (NPQ, K)             (K, RSC)
 
-        this->filterBackward();
         this->inputBackward();
+        this->filterBackward();
     }
 
 }  // namespace frien

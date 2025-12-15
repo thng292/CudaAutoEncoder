@@ -11,6 +11,7 @@
 #include "adam.hpp"
 #include "args_parser.hpp"
 #include "convolution.hpp"
+#include "grandom.hpp"
 #include "load_data.hpp"
 #include "logging.hpp"
 #include "loss.hpp"
@@ -20,19 +21,6 @@
 #include "upsample.hpp"
 #include "utils.hpp"
 
-// input_size = (32, 32, 3)
-// input_image = Input(shape=input_size)
-// # Encoder
-// x = Conv2D(256, (3, 3), activation='relu', padding='same')(input_image)
-// x = MaxPooling2D((2, 2), padding='same')(x)
-// x = Conv2D(128, (3, 3), activation='relu', padding='same')(x)
-// encoded = MaxPooling2D((2, 2), padding='same', name='encoded_layer')(x)
-// # Decoder
-// x = Conv2D(128, (3, 3), activation='relu', padding='same')(encoded)
-// x = UpSampling2D((2, 2))(x)
-// x = Conv2D(256, (3, 3), activation='relu', padding='same')(x)
-// x = UpSampling2D((2, 2))(x)
-
 using frien::Tensor;
 
 class AutoEncoder : public frien::ModuleList {
@@ -40,57 +28,27 @@ class AutoEncoder : public frien::ModuleList {
     AutoEncoder()
         : frien::ModuleList(
               {std::make_shared<frien::ModuleList>(frien::ModuleList::Container{
-                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
-                   //        frien::AssertInputSizeModule<4>({32, 32, 32, 3})
-                   //    ),
                    std::make_shared<frien::Convolution>(
                        256, frien::Vec2{3, 3}, 1
                    ),
-                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
-                   //        frien::AssertInputSizeModule<4>({32, 32, 32, 256})
-                   //    ),
                    std::make_shared<frien::MaxPool2D>(frien::Vec2{2, 2}, 2),
-                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
-                   //        frien::AssertInputSizeModule<4>({32, 16, 16, 256})
-                   //    ),
                    std::make_shared<frien::Convolution>(
                        128, frien::Vec2{3, 3}, 1
                    ),
-                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
-                   //        frien::AssertInputSizeModule<4>({32, 16, 16, 128})
-                   //    ),
                    std::make_shared<frien::MaxPool2D>(frien::Vec2{2, 2}, 2),
-                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
-                   //        frien::AssertInputSizeModule<4>({32, 8, 8, 128})
-                   //    ),
                }),
                std::make_shared<frien::ModuleList>(frien::ModuleList::Container{
                    std::make_shared<frien::Convolution>(
                        128, frien::Vec2{3, 3}, 1
                    ),
-                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
-                   //        frien::AssertInputSizeModule<4>({32, 8, 8, 128})
-                   //    ),
                    std::make_shared<frien::UpSample2D>(frien::Vec2{2, 2}),
-                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
-                   //        frien::AssertInputSizeModule<4>({32, 16, 16, 128})
-                   //    ),
                    std::make_shared<frien::Convolution>(
                        256, frien::Vec2{3, 3}, 1
                    ),
-                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
-                   //        frien::AssertInputSizeModule<4>({32, 16, 16, 256})
-                   //    ),
                    std::make_shared<frien::UpSample2D>(frien::Vec2{2, 2}),
-                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
-                   //        frien::AssertInputSizeModule<4>({32, 32, 32, 256})
-                   //    ),
                    std::make_shared<frien::Convolution>(
-                       3, frien::Vec2{3, 3}, 1
+                       3, frien::Vec2{3, 3}, 1, false
                    ),
-                   //    std::make_shared<frien::AssertInputSizeModule<4>>(
-                   //        frien::AssertInputSizeModule<4>({32, 32, 32, 3})
-                   //    ),
                })}
           )
     {
@@ -143,6 +101,11 @@ auto main(int argc, char** argv) -> int
         .description = "Number of step to save checkpoint, put 0 to train max.",
         .default_ = "0",
     });
+    arg_parser.addOption({
+        .name = "random-seed",
+        .description = "Random seed.",
+        .default_ = "42",
+    });
 
     try {
         const auto args = arg_parser.parse(argc, argv);
@@ -174,6 +137,10 @@ auto main(int argc, char** argv) -> int
         auto max_step = frien::to_int<size_t>(args.at("max-step")).value();
         const auto checkpoint_step =
             frien::to_int<size_t>(args.at("checkpoint-step")).value();
+        const auto random_seed =
+            frien::to_int<size_t>(args.at("random-seed")).value();
+
+        frien::mt.seed(random_seed);
 
         LogInfo("Reading data");
         auto dataset = frien::CIFAR10_Dataset(args.at("data-path"), true);
@@ -278,7 +245,7 @@ auto main(int argc, char** argv) -> int
                         optimizer_time
                     );
                 });
-                LogWarn("Step: {}/{}", num_step, max_step);
+                LogWarn("Step: {}/{}", num_step + 1, max_step);
                 Tensor prediction = nullptr;
                 model.zeroGrad();
                 {

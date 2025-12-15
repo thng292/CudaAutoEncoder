@@ -30,9 +30,11 @@ auto frien::AdamOptimizer::step() -> void
         fusedVUpdate(param_dict.v, param_dict.parmeter->grad);
 
         // auto m_hat = param_dict.m / (1.F - std::pow(beta_1,
-        // float(this->time))); auto v_hat = param_dict.v / (1.F -
-        // std::pow(beta_2, float(this->time))); param_dict.parmeter += -lr *
-        // m_hat / (elemSqrtInplace(v_hat) + epsilon);
+        // float(this->time)));
+        // auto v_hat = param_dict.v / (1.F - std::pow(beta_2,
+        // float(this->time)));
+        // param_dict.parmeter += -lr * m_hat / (elemSqrtInplace(v_hat) +
+        // epsilon);
         fusedParamUpdate(param_dict);
     }
 }

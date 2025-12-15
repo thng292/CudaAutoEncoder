@@ -8,6 +8,7 @@
 #include <span>
 
 namespace frien {
+    enum class Device { CPU, CUDA };
     struct Tensor_;
 
     using Tensor = std::shared_ptr<Tensor_>;
@@ -60,6 +61,8 @@ namespace frien {
 
         [[nodiscard]] auto copy() const -> Tensor;
         auto copyFrom(Tensor from) const -> void;
+
+        auto toDevice(Device device) -> void;
 
         auto zero() -> void;
 

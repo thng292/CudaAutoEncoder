@@ -2,6 +2,7 @@
 
 #include <random>
 
+#include "grandom.hpp"
 #include "logging.hpp"
 
 namespace frien {
@@ -91,9 +92,6 @@ namespace frien {
                 "truck"
             };
         }
-
-        std::random_device rd;
-        std::mt19937 mt(rd());
 
         // Read training batches
         // data_batch_1.bin ... data_batch_5.bin

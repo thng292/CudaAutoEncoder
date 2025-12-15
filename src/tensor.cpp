@@ -5,6 +5,7 @@
 #include <random>
 #include <vector>
 
+#include "grandom.hpp"
 #include "utils.hpp"
 
 namespace frien {
@@ -36,9 +37,6 @@ namespace frien {
             std::copy(input_storage, input_storage + numel, raw_ptr);
         } else {
             if (enable_grad) {
-                std::random_device rd;
-                std::mt19937 mt(rd());
-
                 std::uniform_real_distribution<float> dist(-0.1f, 0.1f);
 
                 for (size_t i = 0; i < numel; ++i) {

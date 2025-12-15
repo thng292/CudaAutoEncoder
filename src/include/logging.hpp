@@ -184,24 +184,24 @@ class Logger {
 
         // File format: [Date Time] [Level] [File:Line] Message
         std::string file_log_line = std::format(
-            "[{}] [{}:{}] [{}] {}\n",
+            "[{}] [{}] [{}:{}] {}\n",
             now,
+            level_str,
             loc.file_name(),
             loc.line(),
-            level_str,
             user_msg
         );
 
         // Console format: [Date Time] [ColoredLevel] Message (Simplified for
         // readability)
         std::string console_log_line = std::format(
-            "[{}] [{}:{}] [{}{}{}] {}\n",
+            "[{}] [{}{}{}] [{}:{}] {}\n",
             now,
-            loc.file_name(),
-            loc.line(),
             color_code,
             level_str,
             reset_code,
+            loc.file_name(),
+            loc.line(),
             user_msg
         );
 

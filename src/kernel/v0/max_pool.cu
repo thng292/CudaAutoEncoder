@@ -24,7 +24,7 @@ namespace frien {
         auto input_data = input->getStorage();
         auto output_data = output->getStorage();
 
-#pragma omp parallel for collapse(4)
+#pragma omp parallel for collapse(2)
         for (size_t n = 0; n < N; ++n) {
             for (size_t h = 0; h < H_out; ++h) {
                 for (size_t w = 0; w < W_out; ++w) {
