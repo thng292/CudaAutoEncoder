@@ -21,6 +21,7 @@ namespace frien {
         // std::unique_ptr<size_t[]> strides;  //
         // https://docs.pytorch.org/docs/stable/generated/torch.Tensor.stride.html#torch-tensor-stride
         std::unique_ptr<size_t[]> sizes;
+        Device device = Device::CPU;
 
         [[nodiscard]] auto getFlatIdx(std::span<size_t> idxs) const -> size_t
         {

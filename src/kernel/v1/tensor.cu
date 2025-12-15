@@ -31,6 +31,7 @@ namespace frien {
 
     auto Tensor_::toDevice(Device device) -> void
     {
+        this->device = device;
         auto loc = cudaMemLocation{};
         switch (device) {
             case Device::CPU:
@@ -43,6 +44,21 @@ namespace frien {
         cudaMemPrefetchAsync(this->storage.get(), this->getSize1D(), loc, 0);
         if (this->grad) {
             this->grad->toDevice(device);
+        }
+    }
+
+    auto Tensor_::zero() -> void
+    {
+        size_t numel = this->getSize1D();
+        switch (this->device) {
+            case Device::CPU:
+                std::fill(
+                    this->storage.get(), this->storage.get() + numel, 0.0f
+                );
+                break;
+            case Device::CUDA:
+                cudaMemset(this->storage.get(), 0, numel);
+                break;
         }
     }
 

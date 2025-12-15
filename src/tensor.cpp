@@ -70,12 +70,6 @@ namespace frien {
         std::ranges::copy(from->getStorage(), this->storage.get());
     }
 
-    auto Tensor_::zero() -> void
-    {
-        size_t numel = this->getSize1D();
-        std::fill(this->storage.get(), this->storage.get() + numel, 0.0f);
-    }
-
     auto Tensor_::freeStorage(float* storage) -> void
     {
         if (storage != nullptr) {

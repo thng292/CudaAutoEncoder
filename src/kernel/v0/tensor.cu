@@ -14,6 +14,12 @@ namespace frien {
         }
     }
 
-    auto Tensor_::toDevice(Device device) -> void {}
+    auto Tensor_::toDevice(Device device) -> void { this->device = device; }
+
+    auto Tensor_::zero() -> void
+    {
+        size_t numel = this->getSize1D();
+        std::fill(this->storage.get(), this->storage.get() + numel, 0.0f);
+    }
 
 }  // namespace frien

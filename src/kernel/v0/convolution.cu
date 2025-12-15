@@ -25,7 +25,7 @@ namespace frien {
         auto size = this->_intermediate->getSize1D();
 #pragma omp parallel for
         for (size_t i = 0; i < size; i++) {
-            if (this->_intermediate->storage[i] >= 0.F) {
+            if (this->_intermediate->storage[i] > 0.F) {
                 intermediate_grad->storage[i] = output_grad->storage[i];
             }
         }

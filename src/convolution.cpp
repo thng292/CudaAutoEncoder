@@ -67,6 +67,7 @@ namespace frien {
                  input_size[3]},
                 true
             );
+            this->filters->toDevice(Device::CUDA);
         }
 
         std::ranges::copy(input_size.subspan(0, 3), output_size.begin());
@@ -83,9 +84,12 @@ namespace frien {
         } else {
             // enable_grad = false => skip random filling
             this->_intermediate = make_tensor(output_size, false);
+            this->_intermediate->toDevice(Device::CUDA);
             // Has to set grad manually as enable grad is false
             if (!this->_intermediate->grad) {
+                this->_intermediate->enable_grad = true;
                 this->_intermediate->grad = make_tensor(output_size, false);
+                this->_intermediate->grad->toDevice(Device::CUDA);
             }
         }
 
@@ -94,15 +98,18 @@ namespace frien {
             input, this->_intermediate
         );  // Write to _intermediate
 
-        if (not this->_cached_output and this->activation) {
-            this->_cached_output = make_tensor(this->_intermediate->getSize());
-            if (this->_cached_output->enable_grad == false) {
-                this->_cached_output->enable_grad = true;
-                this->_cached_output->grad =
-                    make_tensor(this->_cached_output->getSize());
-            }
-        }
         if (this->activation) {
+            if (not this->_cached_output) {
+                this->_cached_output =
+                    make_tensor(this->_intermediate->getSize());
+                this->_cached_output->toDevice(Device::CUDA);
+                if (this->_cached_output->enable_grad == false) {
+                    this->_cached_output->enable_grad = true;
+                    this->_cached_output->grad =
+                        make_tensor(this->_cached_output->getSize());
+                    this->_cached_output->grad->toDevice(Device::CUDA);
+                }
+            }
             this->relu(this->_intermediate, this->_cached_output);
         } else {
             this->_cached_output = this->_intermediate;

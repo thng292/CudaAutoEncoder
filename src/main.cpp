@@ -183,6 +183,7 @@ auto main(int argc, char** argv) -> int
                     }
                     batch_num += 1;
                 }
+                images->toDevice(frien::Device::CUDA);
                 return images;
             });
 

@@ -39,7 +39,7 @@ namespace frien {
     {
         size_t idx = blockIdx.x * blockDim.x + threadIdx.x;
         if (idx < numel) {
-            if (intermediate[idx] >= 0.0f) {
+            if (intermediate[idx] > 0.0f) {
                 intermediate_grad[idx] = output_grad[idx];
             }
         }
