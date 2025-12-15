@@ -15,7 +15,6 @@ namespace frien {
         float sum_sq_error = 0.0;
         float scale = 2.0f / numel;
 
-#pragma omp parallel for reduction(+ : sum_sq_error)
         for (size_t i = 0; i < numel; ++i) {
             float diff = p_data[i] - t_data[i];
             sum_sq_error += diff * diff;
