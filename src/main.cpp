@@ -23,6 +23,45 @@
 
 using frien::Tensor;
 
+class ScopeTimer {
+   private:
+    cudaEvent_t start;
+    cudaEvent_t stop;
+    std::function<void(std::chrono::milliseconds)> callback;
+
+   public:
+    explicit ScopeTimer(std::function<void(std::chrono::milliseconds)> cb)
+        : callback(cb)
+    {
+        cudaEventCreate(&start);
+        cudaEventCreate(&stop);
+
+        cudaEventRecord(start, 0);
+        cudaEventSynchronize(start);
+    }
+
+    ~ScopeTimer()
+    {
+        float elapsed = 0;
+        cudaEventRecord(stop, 0);
+
+        cudaEventSynchronize(stop);
+        cudaEventElapsedTime(&elapsed, start, stop);
+        using namespace std::chrono;
+
+        auto duration =
+            duration_cast<milliseconds>(microseconds(uint64_t(elapsed * 1000)));
+        callback(duration);
+
+        cudaEventDestroy(start);
+        cudaEventDestroy(stop);
+    }
+
+    // Delete copy operations
+    ScopeTimer(const ScopeTimer&) = delete;
+    ScopeTimer& operator=(const ScopeTimer&) = delete;
+};
+
 class AutoEncoder : public frien::ModuleList {
    public:
     AutoEncoder()
@@ -59,13 +98,22 @@ struct NullDeleter {
     void operator()(void const* /*unused*/) const {}
 };
 
+auto toHMS(std::chrono::milliseconds millis)
+    -> std::chrono::hh_mm_ss<std::chrono::seconds>
+{
+    return std::chrono::hh_mm_ss(
+        std::chrono::round<std::chrono::seconds>(millis)
+    );
+}
+
 auto main(int argc, char** argv) -> int
 {
-    frien::ScopeTimer main_timer([](auto millis) {
-        LogWarn("Training done. Take: {}", std::chrono::hh_mm_ss(millis));
+    ScopeTimer main_timer([](auto millis) {
+        LogWarn("Training done. Take: {}", toHMS(millis));
     });
     const auto start_time = std::chrono::system_clock::now();
     Logger::Init(std::format("train_{0:%F}T{0:%R%z}.log", start_time), true);
+
     auto arg_parser = frien::CLArgsParser{};
     arg_parser.addArg({
         .name = "data-path",
@@ -231,42 +279,48 @@ auto main(int argc, char** argv) -> int
                 if (drop_last_batch and batch->getSize()[0] != batch_size) {
                     continue;
                 }
-                frien::ScopeTimer total_timer([&](Millis milis) {
+
+                ScopeTimer total_timer([&](Millis milis) {
                     elapesed_time += milis;
                     left_time = Millis(
                         elapesed_time.count() / num_step * (max_step - num_step)
                     );
                     LogWarn(
-                        "Time: {}/{}. Loss: {}. FW {}, BW {}, OP {}.",
-                        std::chrono::hh_mm_ss(elapesed_time),
-                        std::chrono::hh_mm_ss(left_time),
+                        "Time: {}/{}, Loss: {}, FW {}, BW {}, OP {}",
+                        toHMS(elapesed_time),
+                        toHMS(left_time),
                         loss_val,
                         forward_time,
                         backward_time,
                         optimizer_time
                     );
                 });
+
                 LogWarn("Step: {}/{}", num_step + 1, max_step);
                 Tensor prediction = nullptr;
+
                 model.zeroGrad();
                 {
                     LogInfo("Forwarding");
-                    frien::ScopeTimer timer([&](Millis milis) {
+                    ScopeTimer timer([&](Millis milis) {
                         forward_time = milis;
                     });
                     prediction = model.forward(batch);
                 }
+
                 loss_val = loss_fn.forward(prediction, batch);
+
                 {
                     LogInfo("Backwarding");
-                    frien::ScopeTimer timer([&](Millis milis) {
+                    ScopeTimer timer([&](Millis milis) {
                         backward_time = milis;
                     });
                     model.backward();
                 }
+
                 {
                     LogInfo("Optimizer stepping");
-                    frien::ScopeTimer timer([&](Millis milis) {
+                    ScopeTimer timer([&](Millis milis) {
                         optimizer_time = milis;
                     });
                     optimizer.step();

@@ -32,7 +32,7 @@ OBJ_DIR := build/$(CONFIG)
 CXXFLAGS := -Isrc/include -std=c++20 -arch=native -MMD -MP -Xcompiler "-fopenmp" -lgomp -allow-unsupported-compiler
 
 ifeq ($(CONFIG),debug)
-    CXXFLAGS += -G -g -Xcompiler "-fsanitize=address" -DNRELEASE
+    CXXFLAGS += -G -g -DNRELEASE
 else
     CXXFLAGS += -O2 -DRELEASE -dlto
 endif
