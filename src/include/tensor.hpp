@@ -55,6 +55,11 @@ namespace frien {
             return {this->sizes.get(), this->ndim};
         }
 
+        [[nodiscard]] auto at(std::span<size_t> idxs) -> float&
+        {
+            return this->storage[this->getFlatIdx(idxs)];
+        }
+
         // [[nodiscard]] auto getStrides() const -> std::span<size_t>
         // {
         //     return {this->strides.get(), this->ndim};
