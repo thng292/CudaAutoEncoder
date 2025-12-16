@@ -62,7 +62,6 @@ namespace frien {
         adam_m_update_kernel<<<blocks, BLOCK_SIZE>>>(
             m->storage.get(), grad->storage.get(), this->hyper_params.beta_1, n
         );
-        cudaDeviceSynchronize();
     }
 
     auto AdamOptimizer::fusedVUpdate(Tensor v, Tensor grad) -> void
@@ -73,7 +72,6 @@ namespace frien {
         adam_v_update_kernel<<<blocks, BLOCK_SIZE>>>(
             v->storage.get(), grad->storage.get(), this->hyper_params.beta_2, n
         );
-        cudaDeviceSynchronize();
     }
 
     auto AdamOptimizer::fusedParamUpdate(ParamDict& param_dict) -> void
@@ -98,7 +96,6 @@ namespace frien {
             v_hat_scale,
             n
         );
-        cudaDeviceSynchronize();
-    }
+        }
 
 }  // namespace frien

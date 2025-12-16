@@ -161,7 +161,6 @@ namespace frien {
             kernel_w,
             stride
         );
-        cudaDeviceSynchronize();
     }
 
     void launch_max_pool_backward(
@@ -197,7 +196,6 @@ namespace frien {
             kernel_w,
             stride
         );
-        cudaDeviceSynchronize();
     }
 
     // WRAPPERS

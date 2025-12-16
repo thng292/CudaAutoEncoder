@@ -6,6 +6,8 @@
 #include "convolution.hpp"
 
 namespace frien {
+    constexpr int TILE_W = 32;
+
     // CUDA kernel for ReLU activation
     __global__ void relu_kernel(float* output, size_t numel)
     {
@@ -26,7 +28,6 @@ namespace frien {
         int gridSize = (numel + blockSize - 1) / blockSize;
 
         relu_kernel<<<gridSize, blockSize>>>(output->storage.get(), numel);
-        cudaDeviceSynchronize();
     }
 
     // CUDA kernel for ReLU backward pass
@@ -61,7 +62,6 @@ namespace frien {
             intermediate_grad->storage.get(),
             size
         );
-        cudaDeviceSynchronize();
     }
 
     // CUDA kernel for bias setting
@@ -89,7 +89,6 @@ namespace frien {
             numel,
             this->num_filter
         );
-        cudaDeviceSynchronize();
     }
 
     // CUDA kernel for bias backward pass
@@ -119,118 +118,116 @@ namespace frien {
             size,
             this->num_filter
         );
-        cudaDeviceSynchronize();
     }
 
-    // ========== CUDA Kernels for Implicit GEMM Convolution ==========
-
-    __device__ __forceinline__ int compute_h(
+    __device__ __forceinline__ int f(
         int p, int r, int R, int stride, int padding
     )
     {
         return p * stride + R - r - 1 + padding;
     }
 
-    __device__ __forceinline__ int compute_w(
+    __device__ __forceinline__ int g(
         int q, int s, int S, int stride, int padding
     )
     {
         return q * stride + S - s - 1 + padding;
     }
 
-    __device__ __forceinline__ float get_image_pixel(
-        float* image,
-        int n,
-        int h,
-        int w,
-        int c,
-        int batch_size,
-        int H,
-        int W,
-        int C
+    __device__ __forceinline__ float* tensor4DAt(
+        float* image, int n, int h, int w, int c, int H, int W, int C
+    )
+    {
+        return &image[((n * H + h) * W + w) * C + c];
+    }
+
+    __device__ __forceinline__ float getPixel(
+        float* image, int n, int h, int w, int c, int H, int W, int C
     )
     {
         if (h < 0 || h >= H || w < 0 || w >= W) {
             return 0.0f;
         }
-        return image[((n * H + h) * W + w) * C + c];
-    }
-
-    __device__ __forceinline__ float get_filter_pixel(
-        float* filters,
-        int k,
-        int r,
-        int s,
-        int c,
-        int num_filter,
-        int R,
-        int S,
-        int C
-    )
-    {
-        if (r < 0 || r >= R || s < 0 || s >= S) {
-            return 0.0f;
-        }
-        return filters[((k * R + r) * S + s) * C + c];
+        return *tensor4DAt(image, n, h, w, c, H, W, C);
     }
 
     // Forward pass GEMM kernel
     // Each thread computes one element of the output matrix
-    __global__ void implicit_gemm_forward_kernel(
+    __global__ void addImplicitGEMMConvolutionKernel(
         float* image,    // Input: (N, H, W, C)
-        float* filters,  // Filters: (K, R, S, C)
-        float* output,   // Output: (N*P*Q, K)
-        int N,           // Batch size
+        float* filters,  // Filters: (R, S, C, K)
+        float* output,   // Output: (N, P, Q, K)
+        int GEMM_M,
+        int GEMM_N,
+        int GEMM_K,
         int H,
         int W,
-        int C,  // Input spatial and channel dims
         int P,
         int Q,
-        int K,  // Output spatial and filter dims
         int R,
-        int S,  // Filter spatial dims
+        int S,
+        int C,
         int padding,
         int stride
     )
     {
-        int idx = blockIdx.x * blockDim.x + threadIdx.x;
-        int total_threads = gridDim.x * blockDim.x;
-        int GEMM_M = N * P * Q;  // Rows of output matrix
-        int GEMM_N = K;          // Cols of output matrix
-        int GEMM_K = C * R * S;  // Reduction dimension
+        // Tiled matmul, each block is a tile, each thread calculate 1 elem
+        const auto gemm_m = blockIdx.y * blockDim.y + threadIdx.y;
+        const auto gemm_n = blockIdx.x * blockDim.x + threadIdx.x;
+        __shared__ float s_A[TILE_W][TILE_W];
+        __shared__ float s_B[TILE_W][TILE_W];
+        float accum = 0;
 
-        for (int base_idx = idx; base_idx < GEMM_M * GEMM_N;
-             base_idx += total_threads) {
-            int gemm_m = base_idx / GEMM_N;
-            int gemm_n = base_idx % GEMM_N;
+        int n = gemm_m / (P * Q);
+        int npq_residual = gemm_m % (P * Q);
 
-            // Decode output position
-            int n = gemm_m / (P * Q);
-            int npq_residual = gemm_m % (P * Q);
-            int p = npq_residual / Q;
-            int q = npq_residual % Q;
-            int k = gemm_n;
+        int p = npq_residual / Q;
+        int q = npq_residual % Q;
 
-            float accum = 0.0f;
+        int k = gemm_n;
 
-            // Dot product over K dimension
-            for (int gemm_k = 0; gemm_k < GEMM_K; ++gemm_k) {
+        const auto num_tile = (GEMM_K - 1) / TILE_W + 1;
+        for (int tile = 0; tile < num_tile; tile++) {
+            // Copy tiles
+            // Copy from A, A (GEMM_M, GEMM_K)
+            auto gemm_k_ = tile * TILE_W;
+            {
+                auto gemm_k = threadIdx.y + gemm_k_;  // Row
+                int c = gemm_k / (R * S);
+                int crs_residual = gemm_k % (R * S);
+
+                int r = crs_residual / S;
+                int s = crs_residual % S;
+
+                int h = f(p, r, R, stride, padding);
+                int w = g(q, s, S, stride, padding);
+
+                s_A[threadIdx.y][threadIdx.x] =
+                    getPixel(image, n, h, w, c, H, W, C);
+            }
+            {
+                auto gemm_k = threadIdx.x + gemm_k_;  // Col
+
                 int c = gemm_k / (R * S);
                 int crs_residual = gemm_k % (R * S);
                 int r = crs_residual / S;
                 int s = crs_residual % S;
 
-                int h = compute_h(p, r, R, stride, padding);
-                int w = compute_w(q, s, S, stride, padding);
+                int h = f(p, r, R, stride, padding);
+                int w = g(q, s, S, stride, padding);
 
-                float img_val = get_image_pixel(image, n, h, w, c, N, H, W, C);
-                float filter_val =
-                    get_filter_pixel(filters, k, r, s, c, K, R, S, C);
-
-                accum += img_val * filter_val;
+                s_B[threadIdx.y][threadIdx.x] =
+                    *tensor4DAt(filters, k, r, s, c, R, S, C);
             }
 
-            output[gemm_m * GEMM_N + gemm_n] += accum;
+            __syncthreads();
+            for (int u = 0; u < TILE_W; u++) {
+                accum += s_A[threadIdx.y][u] * s_B[u][threadIdx.x];
+            }
+        }
+        auto output_idx = gemm_m * GEMM_N + gemm_n;
+        if (output_idx < GEMM_M * GEMM_N) {
+            output[output_idx] = accum;
         }
     }
 
@@ -238,239 +235,281 @@ namespace frien {
         Tensor batched_image, Tensor output
     ) -> void
     {
-        // C (N*P*Q, K) = A (N*H*W, R*S*C) @ B (R*S*C, K)
-        // where implicit indexing handles spatial to matrix mapping
-
+        const auto H = batched_image->sizes[1];
+        const auto W = batched_image->sizes[2];
         const auto N = output->sizes[0];  // Batch size
         const auto P = output->sizes[1];  // Output height
         const auto Q = output->sizes[2];  // Output width
-        const auto K = this->num_filter;  // Output channels
+        const auto K = this->num_filter;  // num filter
         const auto R = this->filter_size.height;
         const auto S = this->filter_size.width;
-        const auto C = batched_image->sizes[3];  // Input channels
-        const auto H = batched_image->sizes[1];
-        const auto W = batched_image->sizes[2];
+        const auto C = batched_image->sizes[3];  // Input channel
 
-        int GEMM_M = N * P * Q;
-        int GEMM_N = K;
-        int total_elements = GEMM_M * GEMM_N;
+        uint32_t GEMM_M = N * P * Q;
+        uint32_t GEMM_N = K;
+        uint32_t GEMM_K = C * R * S;
 
-        // Launch kernel
-        int blockSize = 256;
-        int gridSize = (total_elements + blockSize - 1) / blockSize;
+        auto blockSize = dim3(TILE_W, TILE_W);
+        auto gridSize = dim3(
+            (GEMM_N - 1) / blockSize.x + 1, (GEMM_M - 1) / blockSize.y + 1
+        );
 
-        implicit_gemm_forward_kernel<<<gridSize, blockSize>>>(
+        addImplicitGEMMConvolutionKernel<<<gridSize, blockSize>>>(
             batched_image->storage.get(),
             this->filters->storage.get(),
             output->storage.get(),
-            N,
+            GEMM_M,
+            GEMM_N,
+            GEMM_K,
             H,
             W,
-            C,
             P,
             Q,
-            K,
             R,
             S,
+            C,
             this->padding,
-            this->stride
+            1
         );
-        cudaDeviceSynchronize();
     }
 
-    // ========== Backward Pass Kernels ==========
-
-    // Filter gradient GEMM kernel
-    __global__ void implicit_gemm_filter_backward_kernel(
-        float* image,        // Input: (N, H, W, C)
-        float* output_grad,  // dL/dY: (N*P*Q, K)
-        float* filter_grad,  // dL/dFilters: (K, R, S, C)
-        int N,               // Batch size
+    __global__ void implicitGEMMFilterBackwardKernel(
+        float* image,
+        float* output_grad,
+        float* filter_grad,
+        int GEMM_M,
+        int GEMM_N,
+        int GEMM_K,
         int H,
         int W,
-        int C,  // Input spatial and channel dims
         int P,
         int Q,
-        int K,  // Output spatial and filter dims
         int R,
-        int S,  // Filter spatial dims
+        int S,
+        int C,
+        int K,
         int padding,
         int stride
     )
     {
-        int idx = blockIdx.x * blockDim.x + threadIdx.x;
-        int total_threads = gridDim.x * blockDim.x;
-        int GEMM_M = C * R * S;  // Rows of filter gradient matrix
-        int GEMM_N = K;          // Cols of filter gradient matrix
-        int GEMM_K = N * P * Q;  // Reduction dimension
+        // Tiled matmul, each block is a tile, each thread calculate 1 elem
+        const auto gemm_m = blockIdx.y * blockDim.y + threadIdx.y;
+        const auto gemm_n = blockIdx.x * blockDim.x + threadIdx.x;
+        __shared__ float s_A[TILE_W][TILE_W];
+        __shared__ float s_B[TILE_W][TILE_W];
+        float accum = 0;
 
-        for (int base_idx = idx; base_idx < GEMM_M * GEMM_N;
-             base_idx += total_threads) {
-            int gemm_m = base_idx / GEMM_N;
-            int gemm_n = base_idx % GEMM_N;
+        int c = gemm_m / (R * S);
+        int crs_residual = gemm_m % (R * S);
+        int r = crs_residual / S;
+        int s = crs_residual % S;
 
-            // Decode filter position
-            int c = gemm_m / (R * S);
-            int crs_residual = gemm_m % (R * S);
-            int r = crs_residual / S;
-            int s = crs_residual % S;
-            int k = gemm_n;
+        int k = gemm_n;
 
-            float accum = 0.0f;
+        const auto num_tile = (GEMM_K - 1) / TILE_W + 1;
+        for (int tile = 0; tile < num_tile; tile++) {
+            // Copy tiles
+            // Copy from A, A (GEMM_M, GEMM_K)
+            auto gemm_k_ = tile * TILE_W;
+            {
+                auto gemm_k = threadIdx.y + gemm_k_;  // Row
 
-            // Dot product over output positions
-            for (int gemm_k = 0; gemm_k < GEMM_K; ++gemm_k) {
                 int n = gemm_k / (P * Q);
                 int npq_residual = gemm_k % (P * Q);
                 int p = npq_residual / Q;
                 int q = npq_residual % Q;
 
-                int h = compute_h(p, r, R, stride, padding);
-                int w = compute_w(q, s, S, stride, padding);
+                int h = f(p, r, R, stride, padding);
+                int w = g(q, s, S, stride, padding);
 
-                float img_val = get_image_pixel(image, n, h, w, c, N, H, W, C);
-                float grad_val = output_grad[gemm_k * GEMM_N + gemm_n];
+                s_A[threadIdx.y][threadIdx.x] =
+                    getPixel(image, n, h, w, c, H, W, C);
+            }
+            {
+                auto gemm_k = threadIdx.x + gemm_k_;  // Col
 
-                accum += img_val * grad_val;
+                int n = gemm_k / (P * Q);
+                int npq_residual = gemm_k % (P * Q);
+                int p = npq_residual / Q;
+                int q = npq_residual % Q;
+
+                int h = f(p, r, R, stride, padding);
+                int w = g(q, s, S, stride, padding);
+
+                s_B[threadIdx.y][threadIdx.x] =
+                    getPixel(output_grad, n, p, q, k, P, Q, K);
             }
 
-            atomicAdd(&filter_grad[base_idx], accum);
+            __syncthreads();
+            for (int u = 0; u < TILE_W; u++) {
+                accum += s_A[threadIdx.y][u] * s_B[u][threadIdx.x];
+            }
         }
-    }
-
-    auto Convolution::inputBackward() -> void
-    {
-        const auto N = this->_cached_input->sizes[0];
-        const auto H = this->_cached_input->sizes[1];
-        const auto W = this->_cached_input->sizes[2];
-        const auto C = this->_cached_input->sizes[3];
-        const auto P = this->_intermediate->sizes[1];
-        const auto Q = this->_intermediate->sizes[2];
-        const auto K = this->num_filter;
-        const auto R = this->filter_size.height;
-        const auto S = this->filter_size.width;
-
-        int total_elements = (C * R * S) * K;
-        int blockSize = 256;
-        int gridSize = (total_elements + blockSize - 1) / blockSize;
-
-        implicit_gemm_filter_backward_kernel<<<gridSize, blockSize>>>(
-            this->_cached_input->storage.get(),
-            this->_intermediate->grad->storage.get(),
-            this->filters->grad->storage.get(),
-            N,
-            H,
-            W,
-            C,
-            P,
-            Q,
-            K,
-            R,
-            S,
-            this->padding,
-            this->stride
-        );
-        cudaDeviceSynchronize();
-    }
-
-    // Input gradient GEMM kernel
-    __global__ void implicit_gemm_input_backward_kernel(
-        float* filters,      // Filters: (K, R, S, C)
-        float* output_grad,  // dL/dY: (N*P*Q, K)
-        float* input_grad,   // dL/dX: (N, H, W, C)
-        int N,               // Batch size
-        int H,
-        int W,
-        int C,  // Input spatial and channel dims
-        int P,
-        int Q,
-        int K,  // Output spatial and filter dims
-        int R,
-        int S,  // Filter spatial dims
-        int padding,
-        int stride
-    )
-    {
-        int idx = blockIdx.x * blockDim.x + threadIdx.x;
-        int total_threads = gridDim.x * blockDim.x;
-        int total_elements = N * H * W * C;
-
-        for (int base_idx = idx; base_idx < total_elements;
-             base_idx += total_threads) {
-            // Decode input position
-            size_t tmp = base_idx;
-            int c = tmp % C;
-            tmp /= C;
-            int w = tmp % W;
-            tmp /= W;
-            int h = tmp % H;
-            tmp /= H;
-            int n = tmp;
-
-            float accum = 0.0f;
-
-            // Accumulate gradients over all filter positions that touch this
-            // input
-            for (int r = 0; r < R; ++r) {
-                for (int s = 0; s < S; ++s) {
-                    int p = (int)h - ((int)R - r - 1 + padding);
-                    int q = (int)w - ((int)S - s - 1 + padding);
-
-                    if (p >= 0 && p < (int)P && q >= 0 && q < (int)Q) {
-                        for (int k = 0; k < K; ++k) {
-                            int out_idx = (n * P * Q + p * Q + q) * K + k;
-                            float grad_val = output_grad[out_idx];
-                            float filter_val = get_filter_pixel(
-                                filters, k, r, s, c, K, R, S, C
-                            );
-
-                            accum += grad_val * filter_val;
-                        }
-                    }
-                }
-            }
-
-            input_grad[base_idx] = accum;
+        auto output_idx = gemm_m * GEMM_N + gemm_n;
+        if (output_idx < GEMM_M * GEMM_N) {
+            filter_grad[output_idx] = accum;
         }
     }
 
     auto Convolution::filterBackward() -> void
     {
+        const auto H = this->_cached_input->sizes[1];
+        const auto W = this->_cached_input->sizes[2];
+        const auto N = this->_intermediate->sizes[0];  // Batch size
+        const auto P = this->_intermediate->sizes[1];  // Output height
+        const auto Q = this->_intermediate->sizes[2];  // Output width
+        const auto K = this->num_filter;               // num filter
+        const auto R = this->filter_size.height;
+        const auto S = this->filter_size.width;
+        const auto C = this->_cached_input->sizes[3];  // Input channel
+
+        uint32_t GEMM_M = R * S * C;
+        uint32_t GEMM_N = K;
+        uint32_t GEMM_K = N * P * Q;
+
+        auto blockSize = dim3(TILE_W, TILE_W);
+        auto gridSize = dim3(
+            (GEMM_N - 1) / blockSize.x + 1, (GEMM_M - 1) / blockSize.y + 1
+        );
+
+        implicitGEMMFilterBackwardKernel<<<gridSize, blockSize>>>(
+            this->_cached_input->storage.get(),
+            this->_intermediate->grad->storage.get(),
+            this->filters->grad->storage.get(),
+            GEMM_M,
+            GEMM_N,
+            GEMM_K,
+            H,
+            W,
+            P,
+            Q,
+            R,
+            S,
+            C,
+            K,
+            this->padding,
+            1
+        );
+    }
+
+    // Input gradient GEMM kernel
+    __global__ void implicitGEMMInputBackwardKernel(
+        float* filters,
+        float* output_grad,
+        float* input_grad,
+        int GEMM_M,
+        int GEMM_N,
+        int GEMM_K,
+        int H,
+        int W,
+        int P,
+        int Q,
+        int K,
+        int R,
+        int S,
+        int C,
+        int padding,
+        int stride
+    )
+    {
+        // Tiled matmul, each block is a tile, each thread calculate 1 elem
+        const auto gemm_m = blockIdx.y * blockDim.y + threadIdx.y;
+        const auto gemm_n = blockIdx.x * blockDim.x + threadIdx.x;
+        __shared__ float s_A[TILE_W][TILE_W];
+        __shared__ float s_B[TILE_W][TILE_W];
+        float accum = 0;
+
+        int n = gemm_m / (P * Q);
+        int npq_residual = gemm_m % (P * Q);
+        int p = npq_residual / Q;
+        int q = npq_residual % Q;
+
+        int c = gemm_n / (R * S);
+        int crs_residual = gemm_n % (R * S);
+        int r = crs_residual / S;
+        int s = crs_residual % S;
+
+        int h = f(p, r, R, stride, padding);
+        int w = g(q, s, S, stride, padding);
+
+        const auto num_tile = (GEMM_K - 1) / TILE_W + 1;
+        for (int tile = 0; tile < num_tile; tile++) {
+            // Copy tiles
+            // Copy from A, A (GEMM_M, GEMM_K)
+            auto gemm_k_ = tile * TILE_W;
+            {
+                auto gemm_k = threadIdx.y + gemm_k_;  // Row
+
+                int k = gemm_k;
+
+                s_A[threadIdx.y][threadIdx.x] =
+                    getPixel(output_grad, n, p, q, k, P, Q, K);
+            }
+            {
+                auto gemm_k = threadIdx.x + gemm_k_;  // Col
+
+                int k = gemm_k;
+
+                s_B[threadIdx.y][threadIdx.x] =
+                    *tensor4DAt(filters, k, r, s, c, R, S, C);
+            }
+
+            __syncthreads();
+            for (int u = 0; u < TILE_W; u++) {
+                accum += s_A[threadIdx.y][u] * s_B[u][threadIdx.x];
+            }
+        }
+        auto output_idx = gemm_m * GEMM_N + gemm_n;
+        if (output_idx < GEMM_M * GEMM_N and 0 <= h and h < H and 0 <= w and
+            w < W) {
+            *tensor4DAt(input_grad, n, h, w, c, H, W, C) = accum;
+        }
+    }
+
+    auto Convolution::inputBackward() -> void
+    {
         if (not this->_cached_input->enable_grad) {
             return;
         }
 
-        const auto N = this->_cached_input->sizes[0];
         const auto H = this->_cached_input->sizes[1];
         const auto W = this->_cached_input->sizes[2];
-        const auto C = this->_cached_input->sizes[3];
+
+        const auto N = this->_intermediate->sizes[0];
         const auto P = this->_intermediate->sizes[1];
         const auto Q = this->_intermediate->sizes[2];
-        const auto K = this->num_filter;
+        const auto K = this->_intermediate->sizes[3];
+
         const auto R = this->filter_size.height;
         const auto S = this->filter_size.width;
+        const auto C = this->_cached_input->grad->sizes[3];
 
-        int total_elements = N * H * W * C;
-        int blockSize = 256;
-        int gridSize = (total_elements + blockSize - 1) / blockSize;
+        uint32_t GEMM_M = N * P * Q;
+        uint32_t GEMM_N = R * S * C;
+        uint32_t GEMM_K = K;
 
-        implicit_gemm_input_backward_kernel<<<gridSize, blockSize>>>(
+        auto blockSize = dim3(TILE_W, TILE_W);
+        auto gridSize = dim3(
+            (GEMM_N - 1) / blockSize.x + 1, (GEMM_M - 1) / blockSize.y + 1
+        );
+        implicitGEMMInputBackwardKernel<<<gridSize, blockSize>>>(
             this->filters->storage.get(),
-            this->_intermediate->grad->storage.get(),
+            this->_cached_output->grad->storage.get(),
             this->_cached_input->grad->storage.get(),
-            N,
+            GEMM_M,
+            GEMM_N,
+            GEMM_K,
             H,
             W,
-            C,
             P,
             Q,
             K,
             R,
             S,
+            C,
             this->padding,
-            this->stride
+            1
         );
-        cudaDeviceSynchronize();
     }
 
     auto Convolution::implicitGEMMConvolutionBackward() -> void

@@ -42,6 +42,7 @@ namespace frien {
         int blockSize = 256;
         int gridSize = (numel + blockSize - 1) / blockSize;
 
+        cudaDeviceSynchronize();
         // Launch kernel
         mseKernel_device<<<gridSize, blockSize>>>(
             p_data, t_data, g_data, d_loss, numel, scale

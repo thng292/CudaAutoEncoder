@@ -16,7 +16,6 @@ namespace frien {
         Vec2 filter_size;
         size_t padding;  // Zero padding
                          // https://stackoverflow.com/a/45013181/31748896
-        size_t stride;
         bool activation;
 
         Tensor filters = nullptr;

@@ -80,7 +80,7 @@ namespace frien {
             std::array<size_t, 4>{idxs[0], idxs[1], idxs[2], idxs[3]};
         auto flat_idx = nhwc_image->getFlatIdx(checked_idx);
 
-        return nhwc_image->storage[flat_idx];
+        return nhwc_image->at(checked_idx);
     }
 
     auto Convolution::addImplicitGEMMConvolution(
@@ -141,10 +141,10 @@ namespace frien {
                         int w = g(q, s, S, 1, this->padding);
 
                         auto a_idx = std::array{n, h, w, c};
-                        auto b_idx = std::array{k, r, s, c};
+                        auto b_idx = std::array<size_t, 4>{k, r, s, c};
 
                         float a = getPixels(batched_image, a_idx);
-                        float b = getPixels(this->filters, b_idx);
+                        float b = this->filters->at(b_idx);
 
                         accum += a * b;
                     }
@@ -230,20 +230,17 @@ namespace frien {
                             int k = gemm_k;
 
                             auto a_idx = std::array{n, p, q, k};
-                            auto b_idx = std::array{k, r, s, c};
+                            auto b_idx = std::array<size_t, 4>{k, r, s, c};
 
                             float a =
                                 getPixels(this->_intermediate->grad, a_idx);
-                            float b = getPixels(this->filters, b_idx);
+                            float b = this->filters->at(b_idx);
 
                             accum += a * b;
                         }
 
-                        auto flat_idxs = std::array<size_t, 4>{n, h, w, c};
-                        auto flat_idx =
-                            this->_cached_input->grad->getFlatIdx(flat_idxs);
-                        assert(flat_idx < final_output.size());
-                        final_output[flat_idx] += accum;
+                        auto output_idxs = std::array<size_t, 4>{n, h, w, c};
+                        final_output->at(output_idxs) += accum;
                     }
                 }
             }
