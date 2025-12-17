@@ -27,6 +27,8 @@ namespace frien {
         for (size_t i = 0; i < size; i++) {
             if (this->_intermediate->storage[i] > 0.F) {
                 intermediate_grad->storage[i] = output_grad->storage[i];
+            } else {
+                intermediate_grad->storage[i] = 0;
             }
         }
     }
@@ -190,7 +192,7 @@ namespace frien {
         uint32_t GEMM_N = R * S * C;
         uint32_t GEMM_K = K;
         constexpr uint32_t tile_size = 32;
-        const auto final_output = this->_cached_input->grad->getStorage();
+        const auto final_output = this->_cached_input->grad;
 
         const auto inner = [&](int tile_r, int tile_c, int tile_p) {
             for (int gemm_m_ = 0; gemm_m_ < tile_size; ++gemm_m_) {

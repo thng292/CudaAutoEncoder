@@ -9,7 +9,7 @@ namespace frien {
     constexpr int TILE_W = 32;
 
     // CUDA kernel for ReLU activation
-    __global__ void relu_kernel(float* output, size_t numel)
+    __global__ void reluKernel(float* output, size_t numel)
     {
         size_t idx = blockIdx.x * blockDim.x + threadIdx.x;
         if (idx < numel) {
@@ -27,11 +27,11 @@ namespace frien {
         int blockSize = 256;
         int gridSize = (numel + blockSize - 1) / blockSize;
 
-        relu_kernel<<<gridSize, blockSize>>>(output->storage.get(), numel);
+        reluKernel<<<gridSize, blockSize>>>(output->storage.get(), numel);
     }
 
     // CUDA kernel for ReLU backward pass
-    __global__ void relu_backward_kernel(
+    __global__ void reluBackwardKernel(
         float* intermediate,
         float* output_grad,
         float* intermediate_grad,
@@ -56,7 +56,7 @@ namespace frien {
         int blockSize = 256;
         int gridSize = (size + blockSize - 1) / blockSize;
 
-        relu_backward_kernel<<<gridSize, blockSize>>>(
+        reluBackwardKernel<<<gridSize, blockSize>>>(
             this->_intermediate->storage.get(),
             output_grad->storage.get(),
             intermediate_grad->storage.get(),
@@ -65,7 +65,7 @@ namespace frien {
     }
 
     // CUDA kernel for bias setting
-    __global__ void set_bias_kernel(
+    __global__ void setBiasKernel(
         float* input, float* bias, size_t numel, size_t num_filter
     )
     {
@@ -83,7 +83,7 @@ namespace frien {
         int blockSize = 256;
         int gridSize = (numel + blockSize - 1) / blockSize;
 
-        set_bias_kernel<<<gridSize, blockSize>>>(
+        setBiasKernel<<<gridSize, blockSize>>>(
             input->storage.get(),
             this->bias->storage.get(),
             numel,
@@ -92,7 +92,7 @@ namespace frien {
     }
 
     // CUDA kernel for bias backward pass
-    __global__ void bias_backward_kernel(
+    __global__ void biasBackwardKernel(
         float* intermediate_grad,
         float* bias_grad,
         size_t size,
@@ -112,7 +112,7 @@ namespace frien {
         int blockSize = 256;
         int gridSize = (size + blockSize - 1) / blockSize;
 
-        bias_backward_kernel<<<gridSize, blockSize>>>(
+        biasBackwardKernel<<<gridSize, blockSize>>>(
             this->_intermediate->grad->storage.get(),
             this->bias->grad->storage.get(),
             size,

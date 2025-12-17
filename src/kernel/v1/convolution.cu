@@ -9,7 +9,7 @@ namespace frien {
     constexpr int TILE_W = 32;
 
     // CUDA kernel for ReLU activation
-    __global__ void relu_kernel(float* output, size_t numel)
+    __global__ void reluKernel(float* output, size_t numel)
     {
         size_t idx = blockIdx.x * blockDim.x + threadIdx.x;
         if (idx < numel) {
@@ -27,11 +27,11 @@ namespace frien {
         int blockSize = 256;
         int gridSize = (numel + blockSize - 1) / blockSize;
 
-        relu_kernel<<<gridSize, blockSize>>>(output->storage.get(), numel);
+        reluKernel<<<gridSize, blockSize>>>(output->storage.get(), numel);
     }
 
     // CUDA kernel for ReLU backward pass
-    __global__ void relu_backward_kernel(
+    __global__ void reluBackwardKernel(
         float* intermediate,
         float* output_grad,
         float* intermediate_grad,
@@ -42,6 +42,8 @@ namespace frien {
         if (idx < numel) {
             if (intermediate[idx] > 0.0f) {
                 intermediate_grad[idx] = output_grad[idx];
+            } else {
+                intermediate_grad[idx] = 0;
             }
         }
     }
@@ -56,7 +58,7 @@ namespace frien {
         int blockSize = 256;
         int gridSize = (size + blockSize - 1) / blockSize;
 
-        relu_backward_kernel<<<gridSize, blockSize>>>(
+        reluBackwardKernel<<<gridSize, blockSize>>>(
             this->_intermediate->storage.get(),
             output_grad->storage.get(),
             intermediate_grad->storage.get(),
@@ -65,7 +67,7 @@ namespace frien {
     }
 
     // CUDA kernel for bias setting
-    __global__ void set_bias_kernel(
+    __global__ void setBiasKernel(
         float* input, float* bias, size_t numel, size_t num_filter
     )
     {
@@ -83,7 +85,7 @@ namespace frien {
         int blockSize = 256;
         int gridSize = (numel + blockSize - 1) / blockSize;
 
-        set_bias_kernel<<<gridSize, blockSize>>>(
+        setBiasKernel<<<gridSize, blockSize>>>(
             input->storage.get(),
             this->bias->storage.get(),
             numel,
@@ -92,7 +94,7 @@ namespace frien {
     }
 
     // CUDA kernel for bias backward pass
-    __global__ void bias_backward_kernel(
+    __global__ void biasBackwardKernel(
         float* intermediate_grad,
         float* bias_grad,
         size_t size,
@@ -112,7 +114,7 @@ namespace frien {
         int blockSize = 256;
         int gridSize = (size + blockSize - 1) / blockSize;
 
-        bias_backward_kernel<<<gridSize, blockSize>>>(
+        biasBackwardKernel<<<gridSize, blockSize>>>(
             this->_intermediate->grad->storage.get(),
             this->bias->grad->storage.get(),
             size,
@@ -135,20 +137,24 @@ namespace frien {
     }
 
     __device__ __forceinline__ float* tensor4DAt(
-        float* image, int n, int h, int w, int c, int H, int W, int C
+        float* image, int n, int h, int w, int c, int N, int H, int W, int C
     )
     {
+        assert(0 <= n and n < N);
+        assert(0 <= h and h < H);
+        assert(0 <= w and w < W);
+        assert(0 <= c and c < C);
         return &image[((n * H + h) * W + w) * C + c];
     }
 
     __device__ __forceinline__ float getPixel(
-        float* image, int n, int h, int w, int c, int H, int W, int C
+        float* image, int n, int h, int w, int c, int N, int H, int W, int C
     )
     {
         if (h < 0 || h >= H || w < 0 || w >= W) {
             return 0.0f;
         }
-        return *tensor4DAt(image, n, h, w, c, H, W, C);
+        return *tensor4DAt(image, n, h, w, c, N, H, W, C);
     }
 
     // Forward pass GEMM kernel
@@ -166,6 +172,8 @@ namespace frien {
         int Q,
         int R,
         int S,
+        int N,
+        int K,
         int C,
         int padding,
         int stride
@@ -203,7 +211,7 @@ namespace frien {
                 int w = g(q, s, S, stride, padding);
 
                 s_A[threadIdx.y][threadIdx.x] =
-                    getPixel(image, n, h, w, c, H, W, C);
+                    getPixel(image, n, h, w, c, N, H, W, C);
             }
             {
                 auto gemm_k = threadIdx.x + gemm_k_;  // Col
@@ -217,7 +225,7 @@ namespace frien {
                 int w = g(q, s, S, stride, padding);
 
                 s_B[threadIdx.y][threadIdx.x] =
-                    *tensor4DAt(filters, k, r, s, c, R, S, C);
+                    *tensor4DAt(filters, k, r, s, c, K, R, S, C);
             }
 
             __syncthreads();
@@ -227,7 +235,10 @@ namespace frien {
         }
         auto output_idx = gemm_m * GEMM_N + gemm_n;
         if (output_idx < GEMM_M * GEMM_N) {
-            output[output_idx] = accum;
+            assert(not isnan(output[output_idx]));
+            auto tmp = output[output_idx];
+            output[output_idx] += accum;
+            assert(not isnan(output[output_idx]));
         }
     }
 
@@ -267,6 +278,8 @@ namespace frien {
             Q,
             R,
             S,
+            N,
+            K,
             C,
             this->padding,
             1
@@ -286,6 +299,7 @@ namespace frien {
         int Q,
         int R,
         int S,
+        int N,
         int C,
         int K,
         int padding,
@@ -323,7 +337,7 @@ namespace frien {
                 int w = g(q, s, S, stride, padding);
 
                 s_A[threadIdx.y][threadIdx.x] =
-                    getPixel(image, n, h, w, c, H, W, C);
+                    getPixel(image, n, h, w, c, N, H, W, C);
             }
             {
                 auto gemm_k = threadIdx.x + gemm_k_;  // Col
@@ -337,7 +351,7 @@ namespace frien {
                 int w = g(q, s, S, stride, padding);
 
                 s_B[threadIdx.y][threadIdx.x] =
-                    getPixel(output_grad, n, p, q, k, P, Q, K);
+                    getPixel(output_grad, n, p, q, k, N, P, Q, K);
             }
 
             __syncthreads();
@@ -347,7 +361,9 @@ namespace frien {
         }
         auto output_idx = gemm_m * GEMM_N + gemm_n;
         if (output_idx < GEMM_M * GEMM_N) {
-            filter_grad[output_idx] = accum;
+            assert(not isnan(filter_grad[output_idx]));
+            filter_grad[output_idx] += accum;
+            assert(not isnan(filter_grad[output_idx]));
         }
     }
 
@@ -385,6 +401,7 @@ namespace frien {
             Q,
             R,
             S,
+            N,
             C,
             K,
             this->padding,
@@ -407,6 +424,7 @@ namespace frien {
         int K,
         int R,
         int S,
+        int N,
         int C,
         int padding,
         int stride
@@ -443,7 +461,7 @@ namespace frien {
                 int k = gemm_k;
 
                 s_A[threadIdx.y][threadIdx.x] =
-                    getPixel(output_grad, n, p, q, k, P, Q, K);
+                    getPixel(output_grad, n, p, q, k, N, P, Q, K);
             }
             {
                 auto gemm_k = threadIdx.x + gemm_k_;  // Col
@@ -451,7 +469,7 @@ namespace frien {
                 int k = gemm_k;
 
                 s_B[threadIdx.y][threadIdx.x] =
-                    *tensor4DAt(filters, k, r, s, c, R, S, C);
+                    *tensor4DAt(filters, k, r, s, c, K, R, S, C);
             }
 
             __syncthreads();
@@ -462,7 +480,9 @@ namespace frien {
         auto output_idx = gemm_m * GEMM_N + gemm_n;
         if (output_idx < GEMM_M * GEMM_N and 0 <= h and h < H and 0 <= w and
             w < W) {
-            *tensor4DAt(input_grad, n, h, w, c, H, W, C) = accum;
+            assert(not isnan(*tensor4DAt(input_grad, n, h, w, c, N, H, W, C)));
+            atomicAdd(tensor4DAt(input_grad, n, h, w, c, N, H, W, C), accum);
+            assert(not isnan(*tensor4DAt(input_grad, n, h, w, c, N, H, W, C)));
         }
     }
 
@@ -506,6 +526,7 @@ namespace frien {
             K,
             R,
             S,
+            N,
             C,
             this->padding,
             1
