@@ -34,7 +34,7 @@ CXXFLAGS := -Isrc/include -std=c++20 -arch=native -MMD -MP -Xcompiler "-fopenmp"
 ifeq ($(CONFIG),debug)
     CXXFLAGS += -G -g -DNRELEASE
 else
-    CXXFLAGS += -O2 -DRELEASE -DNDEBUG -dlto
+    CXXFLAGS += -O2 -DRELEASE -dlto
 endif
 
 # --- 3. Sources & Objects ---
