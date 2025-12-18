@@ -198,50 +198,57 @@ auto main(int argc, char** argv) -> int
             dataset.test.size()
         );
 
+        Tensor batched_images = frien::make_tensor(
+            {batch_size,
+             dataset.IMAGE_HEIGHT,
+             dataset.IMAGE_WIDTH,
+             dataset.NUM_CHANNELS}
+        );
         auto batched_train =
             dataset.train | frien::chunk(batch_size) |
-            std::views::transform([](const auto& batch) -> Tensor {
-                // R...G...B... -> RGB RGB ... RGB
-                // Normalize in range [0, 1]
-                // Shape: B, 32, 32, 3 (NHWC)
-                auto shape = std::array<size_t, 4>{batch.size(), 32, 32, 3};
-                Tensor images = frien::make_tensor(shape, false);
+            std::views::transform(
+                [batched_images](const auto& batch) -> Tensor {
+                    // R...G...B... -> RGB RGB ... RGB
+                    // Normalize in range [0, 1]
+                    // Shape: B, 32, 32, 3 (NHWC)
+                    batched_images->toDevice(frien::Device::CPU);
+                    auto& data = batched_images->storage;
 
-                auto& data = images->storage;
+                    size_t batch_num = 0;
+                    for (const auto& row : batch) {
+                        for (size_t h = 0; h < 32; ++h) {
+                            for (size_t w = 0; w < 32; ++w) {
+                                // CIFAR is CHW: R(1024) G(1024) B(1024)
+                                uint8_t r = row.image[0 * 1024 + h * 32 + w];
+                                uint8_t g = row.image[1 * 1024 + h * 32 + w];
+                                uint8_t b = row.image[2 * 1024 + h * 32 + w];
 
-                size_t batch_num = 0;
-                for (const auto& row : batch) {
-                    for (size_t h = 0; h < 32; ++h) {
-                        for (size_t w = 0; w < 32; ++w) {
-                            // CIFAR is CHW: R(1024) G(1024) B(1024)
-                            uint8_t r = row.image[0 * 1024 + h * 32 + w];
-                            uint8_t g = row.image[1 * 1024 + h * 32 + w];
-                            uint8_t b = row.image[2 * 1024 + h * 32 + w];
+                                // Target is NHWC:
+                                // batch_num*32*32*3 + h*32*3 + w*3 + c
+                                size_t base_idx = batch_num * 32 * 32 * 3 +
+                                                  h * 32 * 3 + w * 3;
 
-                            // Target is NHWC:
-                            // batch_num*32*32*3 + h*32*3 + w*3 + c
-                            size_t base_idx =
-                                batch_num * 32 * 32 * 3 + h * 32 * 3 + w * 3;
-
-                            // Normalize 0-255 -> 0.0-1.0
-                            data[base_idx + 0] = float(r) / 255.0f;
-                            data[base_idx + 1] = float(g) / 255.0f;
-                            data[base_idx + 2] = float(b) / 255.0f;
+                                // Normalize 0-255 -> 0.0-1.0
+                                data[base_idx + 0] = float(r) / 255.0f;
+                                data[base_idx + 1] = float(g) / 255.0f;
+                                data[base_idx + 2] = float(b) / 255.0f;
+                            }
                         }
+                        batch_num += 1;
                     }
-                    batch_num += 1;
+                    batched_images->toDevice(frien::Device::CUDA);
+                    return batched_images;
                 }
-                images->toDevice(frien::Device::CUDA);
-                return images;
-            });
+            );
 
         LogInfo("Init: model");
         auto model = AutoEncoder();
         LogInfo("Init: optimizer");
         auto optimizer = frien::AdamOptimizer(
             {std::shared_ptr<frien::Module>(&model, NullDeleter())},
-            {.lr = 1e-4}
+            {.lr = 1e-3}
         );
+        LogWarn("LR: {}", optimizer.hyper_params.lr);
 
         auto loss_fn = frien::MSELoss();
         auto save_checkpoint = [&](size_t num_step) {

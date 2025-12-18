@@ -10,7 +10,7 @@ namespace frien {
     class AdamOptimizer {
        public:
         struct HyperParams {
-            float lr = 1e-4;
+            float lr = 1e-3;
             float beta_1 = .9f;
             float beta_2 = .999f;
             float epsilon = 1e-8;
