@@ -198,7 +198,7 @@ auto main(int argc, char** argv) -> int
             dataset.test.size()
         );
 
-        Tensor batched_images = frien::make_tensor(
+        Tensor batched_images = frien::makeTensor(
             {batch_size,
              dataset.IMAGE_HEIGHT,
              dataset.IMAGE_WIDTH,
@@ -211,7 +211,7 @@ auto main(int argc, char** argv) -> int
                     // R...G...B... -> RGB RGB ... RGB
                     // Normalize in range [0, 1]
                     // Shape: B, 32, 32, 3 (NHWC)
-                    batched_images->toDevice(frien::Device::CPU);
+                    // batched_images->toDevice(frien::Device::CPU);
                     auto& data = batched_images->storage;
 
                     size_t batch_num = 0;

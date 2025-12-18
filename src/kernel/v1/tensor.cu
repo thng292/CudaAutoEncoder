@@ -31,6 +31,9 @@ namespace frien {
 
     auto Tensor_::toDevice(Device device) -> void
     {
+        if (this->device == device) {
+            return;
+        }
         this->device = device;
         auto loc = cudaMemLocation{};
         switch (device) {

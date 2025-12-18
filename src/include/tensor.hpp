@@ -108,7 +108,7 @@ namespace frien {
         );
     };
 
-    inline auto make_tensor(
+    inline auto makeTensor(
         std::span<const size_t> sizes,
         bool enable_grad = false,
         float* storage = nullptr
@@ -117,7 +117,7 @@ namespace frien {
         return Tensor_::make(sizes, enable_grad, storage);
     }
 
-    inline auto make_tensor(
+    inline auto makeTensor(
         std::initializer_list<size_t> sizes,
         bool enable_grad = false,
         float* storage = nullptr

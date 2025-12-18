@@ -60,7 +60,7 @@ namespace frien {
         auto output_size = std::array<size_t, 4>{};
 
         if (!this->filters) {
-            this->filters = make_tensor(
+            this->filters = makeTensor(
                 {this->num_filter,
                  this->filter_size.height,
                  this->filter_size.width,
@@ -83,12 +83,12 @@ namespace frien {
             // this->_intermediate->zero();
         } else {
             // enable_grad = false => skip random filling
-            this->_intermediate = make_tensor(output_size, false);
+            this->_intermediate = makeTensor(output_size, false);
             this->_intermediate->toDevice(Device::CUDA);
             // Has to set grad manually as enable grad is false
             if (!this->_intermediate->grad) {
                 this->_intermediate->enable_grad = true;
-                this->_intermediate->grad = make_tensor(output_size, false);
+                this->_intermediate->grad = makeTensor(output_size, false);
                 this->_intermediate->grad->toDevice(Device::CUDA);
             }
         }
@@ -101,12 +101,12 @@ namespace frien {
         if (this->activation) {
             if (not this->_cached_output) {
                 this->_cached_output =
-                    make_tensor(this->_intermediate->getSize());
+                    makeTensor(this->_intermediate->getSize());
                 this->_cached_output->toDevice(Device::CUDA);
                 if (this->_cached_output->enable_grad == false) {
                     this->_cached_output->enable_grad = true;
                     this->_cached_output->grad =
-                        make_tensor(this->_cached_output->getSize());
+                        makeTensor(this->_cached_output->getSize());
                     this->_cached_output->grad->toDevice(Device::CUDA);
                 }
             }

@@ -12,8 +12,10 @@ auto frien::AdamOptimizer::step() -> void
             for (auto param : params) {
                 auto size = param->getSize();
                 this->param_dicts.emplace_back(
-                    param, make_tensor(size), make_tensor(size)
+                    param, makeTensor(size), makeTensor(size)
                 );
+                this->param_dicts.back().m->toDevice(Device::CUDA);
+                this->param_dicts.back().v->toDevice(Device::CUDA);
             }
         }
     }

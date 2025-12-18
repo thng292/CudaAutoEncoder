@@ -33,9 +33,11 @@ namespace frien {
               padding(padding),
               activation(activation)
         {
-            this->bias = make_tensor({num_filter}, false);
+            this->bias = makeTensor({num_filter}, false);
+            this->bias->toDevice(Device::CUDA);
             this->bias->enable_grad = true;
-            this->bias->grad = make_tensor(this->bias->getSize());
+            this->bias->grad = makeTensor(this->bias->getSize());
+            this->bias->grad->toDevice(Device::CUDA);
         }
 
         auto forward(Tensor input) -> Tensor override;

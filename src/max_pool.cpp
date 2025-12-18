@@ -51,12 +51,12 @@ namespace frien {
         if (not this->_cached_output) {
             // Skip random filling, man I should have another interface for this
             // case
-            this->_cached_output = make_tensor(output_shape, false);
+            this->_cached_output = makeTensor(output_shape, false);
             this->_cached_output->toDevice(Device::CUDA);
             if (this->_cached_output->enable_grad == false) {
                 this->_cached_output->enable_grad = true;
                 this->_cached_output->grad =
-                    make_tensor(this->_cached_output->getSize());
+                    makeTensor(this->_cached_output->getSize());
                 this->_cached_output->grad->toDevice(Device::CUDA);
             }
         }

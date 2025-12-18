@@ -12,7 +12,7 @@ void test_max_pool_2d_nhwc_forward()
     std::cout << "Testing MaxPool2D NHWC Forward..." << std::endl;
 
     std::vector<size_t> input_shape = {1, 4, 4, 1};
-    Tensor input = make_tensor(input_shape);
+    Tensor input = makeTensor(input_shape);
     auto in = input->getStorage();
     for (int i = 0; i < 16; ++i) in[i] = static_cast<float>(i + 1);
 
@@ -40,7 +40,7 @@ void test_max_pool_2d_nhwc_backward()
 
     // Input: 1x4x4x1, values 1..16 laid out NHWC
     std::vector<size_t> input_shape = {1, 4, 4, 1};
-    Tensor input = make_tensor(input_shape);
+    Tensor input = makeTensor(input_shape);
     auto in = input->getStorage();
     for (int i = 0; i < 16; ++i) in[i] = static_cast<float>(i + 1);
 
@@ -48,7 +48,7 @@ void test_max_pool_2d_nhwc_backward()
     Tensor output = pool.forward(input);
 
     // Upstream gradient: ones for each pooled output element (2x2)
-    Tensor grad_out = make_tensor(output->getSize());
+    Tensor grad_out = makeTensor(output->getSize());
     auto go = grad_out->getStorage();
     for (size_t i = 0; i < go.size(); ++i) go[i] = 1.0f;
 
