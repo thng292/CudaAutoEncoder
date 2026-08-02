@@ -42,6 +42,8 @@ namespace frien {
         if (idx < numel) {
             if (intermediate[idx] > 0.0f) {
                 intermediate_grad[idx] = output_grad[idx];
+            } else {
+                intermediate_grad[idx] = 0;
             }
         }
     }
@@ -124,31 +126,36 @@ namespace frien {
         int p, int r, int R, int stride, int padding
     )
     {
-        return p * stride + R - r - 1 + padding;
+        return p * stride + R - r - 1 - padding;
     }
 
     __device__ __forceinline__ int g(
         int q, int s, int S, int stride, int padding
     )
     {
-        return q * stride + S - s - 1 + padding;
+        return q * stride + S - s - 1 - padding;
     }
 
     __device__ __forceinline__ float* tensor4DAt(
-        float* image, int n, int h, int w, int c, int H, int W, int C
+        float* image, int n, int h, int w, int c, int N, int H, int W, int C
     )
     {
+        // assert(0 <= n and n < N);
+        // assert(0 <= h and h < H);
+        // assert(0 <= w and w < W);
+        // assert(0 <= c and c < C);
         return &image[((n * H + h) * W + w) * C + c];
     }
 
     __device__ __forceinline__ float getPixel(
-        float* image, int n, int h, int w, int c, int H, int W, int C
+        float* image, int n, int h, int w, int c, int N, int H, int W, int C
     )
     {
-        if (h < 0 || h >= H || w < 0 || w >= W) {
+        if (n < 0 || n >= N || h < 0 || h >= H || w < 0 || w >= W || c < 0 ||
+            c >= C) {
             return 0.0f;
         }
-        return *tensor4DAt(image, n, h, w, c, H, W, C);
+        return *tensor4DAt(image, n, h, w, c, N, H, W, C);
     }
 
     // Forward pass GEMM kernel
@@ -166,17 +173,19 @@ namespace frien {
         int Q,
         int R,
         int S,
+        int N,
+        int K,
         int C,
         int padding,
         int stride
     )
     {
         // Tiled matmul, each block is a tile, each thread calculate 1 elem
-        const auto gemm_m = blockIdx.y * blockDim.y + threadIdx.y;
-        const auto gemm_n = blockIdx.x * blockDim.x + threadIdx.x;
+        const int gemm_m = blockIdx.y * blockDim.y + threadIdx.y;
+        const int gemm_n = blockIdx.x * blockDim.x + threadIdx.x;
         __shared__ float s_A[TILE_W][TILE_W];
         __shared__ float s_B[TILE_W][TILE_W];
-        float accum = 0;
+        float accum = 0.F;
 
         int n = gemm_m / (P * Q);
         int npq_residual = gemm_m % (P * Q);
@@ -186,13 +195,12 @@ namespace frien {
 
         int k = gemm_n;
 
-        const auto num_tile = (GEMM_K - 1) / TILE_W + 1;
-        for (int tile = 0; tile < num_tile; tile++) {
+        for (int gemm_k_ = 0; gemm_k_ < GEMM_K; gemm_k_ += TILE_W) {
             // Copy tiles
             // Copy from A, A (GEMM_M, GEMM_K)
-            auto gemm_k_ = tile * TILE_W;
             {
-                auto gemm_k = threadIdx.y + gemm_k_;  // Row
+                // s_A[ty][tx] = A[gemm_m][gemm_k_ + tx]
+                int gemm_k = threadIdx.x + gemm_k_;
                 int c = gemm_k / (R * S);
                 int crs_residual = gemm_k % (R * S);
 
@@ -203,31 +211,37 @@ namespace frien {
                 int w = g(q, s, S, stride, padding);
 
                 s_A[threadIdx.y][threadIdx.x] =
-                    getPixel(image, n, h, w, c, H, W, C);
+                    getPixel(image, n, h, w, c, N, H, W, C);
             }
             {
-                auto gemm_k = threadIdx.x + gemm_k_;  // Col
+                // s_B[ty][tx] = B[gemm_k_ + ty][gemm_n]
+                int gemm_k = threadIdx.y + gemm_k_;
 
                 int c = gemm_k / (R * S);
                 int crs_residual = gemm_k % (R * S);
                 int r = crs_residual / S;
                 int s = crs_residual % S;
 
-                int h = f(p, r, R, stride, padding);
-                int w = g(q, s, S, stride, padding);
-
                 s_B[threadIdx.y][threadIdx.x] =
-                    *tensor4DAt(filters, k, r, s, c, R, S, C);
+                    getPixel(filters, k, r, s, c, K, R, S, C);
             }
 
             __syncthreads();
             for (int u = 0; u < TILE_W; u++) {
                 accum += s_A[threadIdx.y][u] * s_B[u][threadIdx.x];
             }
+            __syncthreads();
         }
         auto output_idx = gemm_m * GEMM_N + gemm_n;
         if (output_idx < GEMM_M * GEMM_N) {
-            output[output_idx] = accum;
+            // assert(not isnan(output[output_idx]));
+            float tmp = output[output_idx];
+            float tmp2 = tmp + accum;
+            output[output_idx] = tmp2;
+            // if (isnan(tmp2)) {
+            //     printf("tmp: %f, accum: %f\n", tmp, accum);
+            // }
+            // assert(not isnan(output[output_idx]));
         }
     }
 
@@ -267,6 +281,8 @@ namespace frien {
             Q,
             R,
             S,
+            N,
+            K,
             C,
             this->padding,
             1
@@ -286,6 +302,7 @@ namespace frien {
         int Q,
         int R,
         int S,
+        int N,
         int C,
         int K,
         int padding,
@@ -293,11 +310,11 @@ namespace frien {
     )
     {
         // Tiled matmul, each block is a tile, each thread calculate 1 elem
-        const auto gemm_m = blockIdx.y * blockDim.y + threadIdx.y;
-        const auto gemm_n = blockIdx.x * blockDim.x + threadIdx.x;
+        const int gemm_m = blockIdx.y * blockDim.y + threadIdx.y;
+        const int gemm_n = blockIdx.x * blockDim.x + threadIdx.x;
         __shared__ float s_A[TILE_W][TILE_W];
         __shared__ float s_B[TILE_W][TILE_W];
-        float accum = 0;
+        float accum = 0.F;
 
         int c = gemm_m / (R * S);
         int crs_residual = gemm_m % (R * S);
@@ -306,13 +323,12 @@ namespace frien {
 
         int k = gemm_n;
 
-        const auto num_tile = (GEMM_K - 1) / TILE_W + 1;
-        for (int tile = 0; tile < num_tile; tile++) {
+        for (int gemm_k_ = 0; gemm_k_ < GEMM_K; gemm_k_ += TILE_W) {
             // Copy tiles
             // Copy from A, A (GEMM_M, GEMM_K)
-            auto gemm_k_ = tile * TILE_W;
             {
-                auto gemm_k = threadIdx.y + gemm_k_;  // Row
+                // s_A[ty][tx] = A[gemm_m][gemm_k_ + tx]
+                int gemm_k = threadIdx.x + gemm_k_;
 
                 int n = gemm_k / (P * Q);
                 int npq_residual = gemm_k % (P * Q);
@@ -323,31 +339,32 @@ namespace frien {
                 int w = g(q, s, S, stride, padding);
 
                 s_A[threadIdx.y][threadIdx.x] =
-                    getPixel(image, n, h, w, c, H, W, C);
+                    getPixel(image, n, h, w, c, N, H, W, C);
             }
             {
-                auto gemm_k = threadIdx.x + gemm_k_;  // Col
+                // s_B[ty][tx] = B[gemm_k_ + ty][gemm_n]
+                int gemm_k = threadIdx.y + gemm_k_;
 
                 int n = gemm_k / (P * Q);
                 int npq_residual = gemm_k % (P * Q);
                 int p = npq_residual / Q;
                 int q = npq_residual % Q;
 
-                int h = f(p, r, R, stride, padding);
-                int w = g(q, s, S, stride, padding);
-
                 s_B[threadIdx.y][threadIdx.x] =
-                    getPixel(output_grad, n, p, q, k, P, Q, K);
+                    getPixel(output_grad, n, p, q, k, N, P, Q, K);
             }
 
             __syncthreads();
             for (int u = 0; u < TILE_W; u++) {
                 accum += s_A[threadIdx.y][u] * s_B[u][threadIdx.x];
             }
+            __syncthreads();
         }
         auto output_idx = gemm_m * GEMM_N + gemm_n;
         if (output_idx < GEMM_M * GEMM_N) {
-            filter_grad[output_idx] = accum;
+            // assert(not isnan(filter_grad[output_idx]));
+            filter_grad[output_idx] += accum;
+            // assert(not isnan(filter_grad[output_idx]));
         }
     }
 
@@ -385,6 +402,7 @@ namespace frien {
             Q,
             R,
             S,
+            N,
             C,
             K,
             this->padding,
@@ -407,17 +425,18 @@ namespace frien {
         int K,
         int R,
         int S,
+        int N,
         int C,
         int padding,
         int stride
     )
     {
         // Tiled matmul, each block is a tile, each thread calculate 1 elem
-        const auto gemm_m = blockIdx.y * blockDim.y + threadIdx.y;
-        const auto gemm_n = blockIdx.x * blockDim.x + threadIdx.x;
+        const int gemm_m = blockIdx.y * blockDim.y + threadIdx.y;
+        const int gemm_n = blockIdx.x * blockDim.x + threadIdx.x;
         __shared__ float s_A[TILE_W][TILE_W];
         __shared__ float s_B[TILE_W][TILE_W];
-        float accum = 0;
+        float accum = 0.F;
 
         int n = gemm_m / (P * Q);
         int npq_residual = gemm_m % (P * Q);
@@ -432,37 +451,42 @@ namespace frien {
         int h = f(p, r, R, stride, padding);
         int w = g(q, s, S, stride, padding);
 
-        const auto num_tile = (GEMM_K - 1) / TILE_W + 1;
-        for (int tile = 0; tile < num_tile; tile++) {
+        for (int gemm_k_ = 0; gemm_k_ < GEMM_K; gemm_k_ += TILE_W) {
             // Copy tiles
             // Copy from A, A (GEMM_M, GEMM_K)
-            auto gemm_k_ = tile * TILE_W;
             {
-                auto gemm_k = threadIdx.y + gemm_k_;  // Row
+                // s_A[ty][tx] = A[gemm_m][gemm_k_ + tx]
+                int gemm_k = threadIdx.x + gemm_k_;
 
                 int k = gemm_k;
 
                 s_A[threadIdx.y][threadIdx.x] =
-                    getPixel(output_grad, n, p, q, k, P, Q, K);
+                    getPixel(output_grad, n, p, q, k, N, P, Q, K);
             }
             {
-                auto gemm_k = threadIdx.x + gemm_k_;  // Col
+                // s_B[ty][tx] = B[gemm_k_ + ty][gemm_n]
+                int gemm_k = threadIdx.y + gemm_k_;
 
                 int k = gemm_k;
 
                 s_B[threadIdx.y][threadIdx.x] =
-                    *tensor4DAt(filters, k, r, s, c, R, S, C);
+                    getPixel(filters, k, r, s, c, K, R, S, C);
             }
 
             __syncthreads();
             for (int u = 0; u < TILE_W; u++) {
                 accum += s_A[threadIdx.y][u] * s_B[u][threadIdx.x];
             }
+            __syncthreads();
         }
         auto output_idx = gemm_m * GEMM_N + gemm_n;
         if (output_idx < GEMM_M * GEMM_N and 0 <= h and h < H and 0 <= w and
             w < W) {
-            *tensor4DAt(input_grad, n, h, w, c, H, W, C) = accum;
+            // assert(not isnan(*tensor4DAt(input_grad, n, h, w, c, N, H, W,
+            // C)));
+            atomicAdd(tensor4DAt(input_grad, n, h, w, c, N, H, W, C), accum);
+            // assert(not isnan(*tensor4DAt(input_grad, n, h, w, c, N, H, W,
+            // C)));
         }
     }
 
@@ -494,7 +518,9 @@ namespace frien {
         );
         implicitGEMMInputBackwardKernel<<<gridSize, blockSize>>>(
             this->filters->storage.get(),
-            this->_cached_output->grad->storage.get(),
+            // _intermediate->grad already has the ReLU mask applied by
+            // reluBackward; _cached_output->grad would skip it
+            this->_intermediate->grad->storage.get(),
             this->_cached_input->grad->storage.get(),
             GEMM_M,
             GEMM_N,
@@ -506,6 +532,7 @@ namespace frien {
             K,
             R,
             S,
+            N,
             C,
             this->padding,
             1

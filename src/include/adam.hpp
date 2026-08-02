@@ -32,8 +32,8 @@ namespace frien {
             HyperParams hyper_param
         )
             : hyper_params(hyper_param),
-              param_dicts(),
-              modules(std::move(modules))
+              modules(std::move(modules)),
+              param_dicts()
         {
         }
 

@@ -132,6 +132,7 @@ auto main(int argc, char** argv) -> int
     arg_parser.addOption({
         .name = "checkpoint-path",
         .description = "Where to save checkpoint",
+        .default_ = "checkpoints",
     });
     arg_parser.addOption({
         .name = "log-level",
@@ -204,8 +205,12 @@ auto main(int argc, char** argv) -> int
              dataset.IMAGE_WIDTH,
              dataset.NUM_CHANNELS}
         );
+        // Drop the last partial chunk: batched_images always holds batch_size
+        // rows, so a partial chunk would train on stale rows from the
+        // previous batch
         auto batched_train =
             dataset.train | frien::chunk(batch_size) |
+            std::views::take(dataset.train.size() / batch_size) |
             std::views::transform(
                 [batched_images](const auto& batch) -> Tensor {
                     // R...G...B... -> RGB RGB ... RGB
@@ -265,8 +270,8 @@ auto main(int argc, char** argv) -> int
         LogInfo("Init: training");
         float loss_val = 0;
         size_t num_step = 0;
-        const size_t num_step_in_epoch =
-            (dataset.train.size() - 1) / batch_size + 1;
+        // Matches batched_train, which drops the last partial batch
+        const size_t num_step_in_epoch = dataset.train.size() / batch_size;
         max_step = (max_step == 0) ? (num_epoch * num_step_in_epoch) : max_step;
 
         using Millis = std::chrono::milliseconds;
@@ -275,7 +280,6 @@ auto main(int argc, char** argv) -> int
         auto optimizer_time = Millis(0);
         auto elapesed_time = Millis(0);
         auto left_time = Millis(0);
-        constexpr auto drop_last_batch = true;
 
         for (size_t epoch = 0; epoch < num_epoch; epoch++) {
             if (num_step == max_step) {
@@ -283,10 +287,6 @@ auto main(int argc, char** argv) -> int
             }
             LogWarn("Epoch #{}", epoch);
             for (const Tensor& batch : batched_train) {
-                if (drop_last_batch and batch->getSize()[0] != batch_size) {
-                    continue;
-                }
-
                 ScopeTimer total_timer([&](Millis milis) {
                     elapesed_time += milis;
                     left_time = Millis(

@@ -126,14 +126,14 @@ namespace frien {
         int p, int r, int R, int stride, int padding
     )
     {
-        return p * stride + R - r - 1 + padding;
+        return p * stride + R - r - 1 - padding;
     }
 
     __device__ __forceinline__ int g(
         int q, int s, int S, int stride, int padding
     )
     {
-        return q * stride + S - s - 1 + padding;
+        return q * stride + S - s - 1 - padding;
     }
 
     __device__ __forceinline__ float* tensor4DAt(
@@ -199,7 +199,8 @@ namespace frien {
             // Copy tiles
             // Copy from A, A (GEMM_M, GEMM_K)
             {
-                int gemm_k = threadIdx.y + gemm_k_;  // Row
+                // s_A[ty][tx] = A[gemm_m][gemm_k_ + tx]
+                int gemm_k = threadIdx.x + gemm_k_;
                 int c = gemm_k / (R * S);
                 int crs_residual = gemm_k % (R * S);
 
@@ -213,7 +214,8 @@ namespace frien {
                     getPixel(image, n, h, w, c, N, H, W, C);
             }
             {
-                int gemm_k = threadIdx.x + gemm_k_;  // Col
+                // s_B[ty][tx] = B[gemm_k_ + ty][gemm_n]
+                int gemm_k = threadIdx.y + gemm_k_;
 
                 int c = gemm_k / (R * S);
                 int crs_residual = gemm_k % (R * S);
@@ -228,6 +230,7 @@ namespace frien {
             for (int u = 0; u < TILE_W; u++) {
                 accum += s_A[threadIdx.y][u] * s_B[u][threadIdx.x];
             }
+            __syncthreads();
         }
         auto output_idx = gemm_m * GEMM_N + gemm_n;
         if (output_idx < GEMM_M * GEMM_N) {
@@ -324,7 +327,8 @@ namespace frien {
             // Copy tiles
             // Copy from A, A (GEMM_M, GEMM_K)
             {
-                int gemm_k = threadIdx.y + gemm_k_;  // Row
+                // s_A[ty][tx] = A[gemm_m][gemm_k_ + tx]
+                int gemm_k = threadIdx.x + gemm_k_;
 
                 int n = gemm_k / (P * Q);
                 int npq_residual = gemm_k % (P * Q);
@@ -338,7 +342,8 @@ namespace frien {
                     getPixel(image, n, h, w, c, N, H, W, C);
             }
             {
-                int gemm_k = threadIdx.x + gemm_k_;  // Col
+                // s_B[ty][tx] = B[gemm_k_ + ty][gemm_n]
+                int gemm_k = threadIdx.y + gemm_k_;
 
                 int n = gemm_k / (P * Q);
                 int npq_residual = gemm_k % (P * Q);
@@ -353,6 +358,7 @@ namespace frien {
             for (int u = 0; u < TILE_W; u++) {
                 accum += s_A[threadIdx.y][u] * s_B[u][threadIdx.x];
             }
+            __syncthreads();
         }
         auto output_idx = gemm_m * GEMM_N + gemm_n;
         if (output_idx < GEMM_M * GEMM_N) {
@@ -449,7 +455,8 @@ namespace frien {
             // Copy tiles
             // Copy from A, A (GEMM_M, GEMM_K)
             {
-                int gemm_k = threadIdx.y + gemm_k_;  // Row
+                // s_A[ty][tx] = A[gemm_m][gemm_k_ + tx]
+                int gemm_k = threadIdx.x + gemm_k_;
 
                 int k = gemm_k;
 
@@ -457,7 +464,8 @@ namespace frien {
                     getPixel(output_grad, n, p, q, k, N, P, Q, K);
             }
             {
-                int gemm_k = threadIdx.x + gemm_k_;  // Col
+                // s_B[ty][tx] = B[gemm_k_ + ty][gemm_n]
+                int gemm_k = threadIdx.y + gemm_k_;
 
                 int k = gemm_k;
 
@@ -469,6 +477,7 @@ namespace frien {
             for (int u = 0; u < TILE_W; u++) {
                 accum += s_A[threadIdx.y][u] * s_B[u][threadIdx.x];
             }
+            __syncthreads();
         }
         auto output_idx = gemm_m * GEMM_N + gemm_n;
         if (output_idx < GEMM_M * GEMM_N and 0 <= h and h < H and 0 <= w and
@@ -509,7 +518,9 @@ namespace frien {
         );
         implicitGEMMInputBackwardKernel<<<gridSize, blockSize>>>(
             this->filters->storage.get(),
-            this->_cached_output->grad->storage.get(),
+            // _intermediate->grad already has the ReLU mask applied by
+            // reluBackward; _cached_output->grad would skip it
+            this->_intermediate->grad->storage.get(),
             this->_cached_input->grad->storage.get(),
             GEMM_M,
             GEMM_N,

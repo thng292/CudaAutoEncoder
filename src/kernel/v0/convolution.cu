@@ -55,12 +55,12 @@ namespace frien {
 
     inline auto f(int p, int r, int R, int stride, int padding) -> int
     {
-        return p * stride + R - r - 1 + padding;  // h =
+        return p * stride + R - r - 1 - padding;  // h =
     }
 
     inline auto g(int q, int s, int S, int stride, int padding) -> int
     {
-        return q * stride + S - s - 1 + padding;  // w =
+        return q * stride + S - s - 1 - padding;  // w =
     }
 
     inline auto getPixels(Tensor nhwc_image, std::array<int, 4> idxs) -> float

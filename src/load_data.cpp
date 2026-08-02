@@ -98,9 +98,9 @@ namespace frien {
         for (int i : std::views::iota(1, 6)) {
             std::string filename = "data_batch_" + std::to_string(i) + ".bin";
             read_cifar10_batch(data_path / filename, train.rows);
-            if (shuffle) {
-                std::ranges::shuffle(train.rows, mt);
-            }
+        }
+        if (shuffle) {
+            std::ranges::shuffle(train.rows, mt);
         }
 
         // Read test batch

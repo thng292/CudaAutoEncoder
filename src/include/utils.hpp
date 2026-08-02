@@ -80,7 +80,7 @@ namespace frien {
     class chunk_view : public std::ranges::view_interface<chunk_view<V>> {
         // AI CODE
        private:
-        V base_{};                                  // The underlying range
+        V base_;                                    // The underlying range
         std::ranges::range_difference_t<V> n_ = 0;  // The chunk size
 
         class Iterator {
@@ -146,7 +146,9 @@ namespace frien {
         };
 
        public:
-        chunk_view() = default;
+        chunk_view()
+            requires std::default_initializable<V>
+        = default;
 
         chunk_view(V base, std::ranges::range_difference_t<V> n)
             : base_(std::move(base)), n_(n)

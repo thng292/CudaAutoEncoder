@@ -59,7 +59,9 @@ namespace frien {
                     auto splitted = current.find("=");
 
                     const auto key = current.substr(2, splitted - 2);
-                    const auto value = current.substr(splitted + 1);
+                    const auto value = splitted == std::string_view::npos
+                                           ? std::string_view{}
+                                           : current.substr(splitted + 1);
 
                     if (key == "help") {
                         this->print_help();

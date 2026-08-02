@@ -41,7 +41,9 @@ namespace frien {
                 loc = {.type = cudaMemLocationTypeDevice, .id = 0};
                 break;
         }
-        cudaMemPrefetchAsync(this->storage.get(), this->getSize1D(), loc, 0);
+        cudaMemPrefetchAsync(
+            this->storage.get(), this->getSize1D() * sizeof(float), loc, 0
+        );
         if (this->grad) {
             this->grad->toDevice(device);
         }
@@ -57,7 +59,7 @@ namespace frien {
                 );
                 break;
             case Device::CUDA:
-                cudaMemset(this->storage.get(), 0, numel);
+                cudaMemset(this->storage.get(), 0, numel * sizeof(float));
                 break;
         }
     }
